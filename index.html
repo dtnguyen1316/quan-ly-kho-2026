@@ -2889,6 +2889,36 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
             const fns = Array.from(pendingUI.values()); pendingUI.clear();
             fns.forEach(f => { try { f(); } catch (e) { console.error(e); } });
         }, 150));
+        /* ===== 3 loại vải cố định: chạy sau khi đã tải sản phẩm; mã cố định nên không bao giờ thêm trùng ===== */
+        function buildFabrics(list) {
+            const norm = v => String(v || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+            const kindOf = p => {
+                if (!(p.fabricStock === true || [p.name, p.category].some(v => /^vai ton( |$)/.test(norm(v))))) return null;
+                const id = String(p.fabricTypeId || '').replace(/^fabric-vai-(ton-)?/, '');
+                if (['nhung', 'trai', 'gai'].includes(id)) return id;
+                if (id) return null;
+                const m = norm(p.name).match(/^vai (?:ton )?(nhung|trai|gai)( |$)/);
+                return m ? m[1] : null;
+            };
+            let out = list.slice(), changed = false;
+            window.FABRIC_TYPES.forEach(t => {
+                const same = out.filter(p => String(p.id) === t.id || kindOf(p) === t.kind);
+                if (same.length === 1 && String(same[0].id) === t.id) return;
+                const main = same.find(p => String(p.id) === t.id) || same[0] || {};
+                const first = f => Number((same.find(p => Number(p[f])) || {})[f]) || 0;
+                const merged = Object.assign({ code: '', minStock: 0 }, main, {
+                    id: t.id, name: t.name, category: 'VẢI TỒN', fabricStock: true, fabricTypeId: t.kind, fabricTypeName: t.name,
+                    stock: Math.round(same.reduce((n, p) => n + (Number(p.stock) || 0), 0) * 100) / 100,
+                    importPrice: first('importPrice'), sellPrice: first('sellPrice'),
+                    legacyIds: [...new Set(same.flatMap(p => [String(p.id), ...(p.legacyIds || [])]))].filter(x => x !== t.id)
+                });
+                out = out.filter(p => !same.includes(p)).concat(merged);
+                changed = true;
+            });
+            return changed ? out : null;
+        }
+        let fabricChecked = false;
+
         const handlers = {};
         function setupRealtimeSync() {
             const listen = (name, path, cb) => { handlers[name] = cb; onValue(ref(database, path), cb, onSyncError); };
@@ -2904,6 +2934,12 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
             listen('products', 'kho_hang/products', (snap) => {
                 window.products = asArr(snap.val());
                 rebase('products');
+                if (!fabricChecked) {
+                    fabricChecked = true;
+                    saveChain = saveChain.then(() => runTransaction(ref(database, 'kho_hang/products'),
+                        cur => buildFabrics(asArr(cur)) || undefined, { applyLocally: false }))
+                        .catch(err => { fabricChecked = false; onSyncError(err); });
+                }
                 ui('products', () => {
                     if (typeof window.updateChartDropdowns === 'function') window.updateChartDropdowns();
                     if (typeof window.updateDashboard === 'function') window.updateDashboard();
@@ -8602,19 +8638,17 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
 })();
 </script>
 <script>
-/* ===== Vải tồn: chính là tồn kho của sản phẩm VẢI TỒN (theo tên hoặc danh mục) ===== */
+/* ===== VẢI TỒN: đúng 3 loại NHUNG, TRAI, GÁI với mã cố định ===== */
 (function () {
   const $ = id => document.getElementById(id), num = v => Number(v) || 0, r2 = v => Math.round(v * 100) / 100;
   const E = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const FABRIC_NAMES={trai:'V\u1ea2I T\u1ed2N TRAI',gai:'V\u1ea2I T\u1ed2N G\u00c1I'};
-  const fabricNorm=v=>String(v==null?'':v).toLowerCase().replace(/\u0111/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-   const isFab=p=>!!p&&(p.fabricStock===true||[p.name,p.category].some(v=>/^vai ton( |$)/.test(fabricNorm(v))));
-  const explicitFabricKind=p=>{const vals=[p&&p.name,p&&p.category].map(fabricNorm);if(vals.some(v=>/^vai ton gai(?: |$)/.test(v)))return 'gai';if(vals.some(v=>/^vai ton trai(?: |$)/.test(v)))return 'trai';return null;};
-   const fabricKind=p=>p&&p.fabricTypeId?String(p.fabricTypeId):(explicitFabricKind(p)||'trai');
-   const fabricName=p=>p&&p.fabricStock&&p.fabricTypeName?String(p.fabricTypeName):(FABRIC_NAMES[fabricKind(p)]||String(p&&p.name||'VẢI TỒN'));
-   const fabricTypes=()=>{const seen=new Set();return (window.products||[]).filter(isFab).map(p=>({id:fabricKind(p),name:fabricName(p),product:p})).filter(x=>{if(seen.has(x.id))return false;seen.add(x.id);return true;});};
-   function migrateLegacyFabricTypes(){let changed=false;for(const p of window.products||[]){if(!isFab(p)||p.fabricStock)continue;const kind=explicitFabricKind(p)||'trai',n=fabricNorm(p.name),c=fabricNorm(p.category);if(n==='vai ton'){p.name=FABRIC_NAMES[kind];changed=true;}if(!explicitFabricKind(p)||c==='vai ton'){p.category=FABRIC_NAMES[kind];changed=true;}}if(changed){try{const r=saveData();if(r&&typeof r.catch==='function')r.catch(e=>console.error('Fabric type migration sync failed:',e));}catch(e){console.error(e);}if(typeof renderProducts==='function')renderProducts();}}
-  const prod = id => (window.products || []).find(p => String(p.id) === String(id));
+  window.FABRIC_TYPES = [{ id: 'fabric-nhung', name: 'VẢI NHUNG', kind: 'nhung' }, { id: 'fabric-trai', name: 'VẢI TỒN TRAI', kind: 'trai' }, { id: 'fabric-gai', name: 'VẢI TỒN GÁI', kind: 'gai' }];
+  const TYPES = window.FABRIC_TYPES;
+  const norm = v => String(v == null ? '' : v).toLowerCase().replace(/\u0111/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const isFab = p => !!p && (p.fabricStock === true || [p.name, p.category].some(v => /^vai ton( |$)/.test(norm(v))));
+  /* mã cũ (đã gộp) vẫn trỏ về đúng loại, để sửa/xóa phiếu nhập cũ */
+  const prod = id => { const l = window.products || []; return l.find(p => String(p.id) === String(id)) || l.find(p => (p.legacyIds || []).includes(String(id))); };
+  const typeProd = t => (window.products || []).find(p => String(p.id) === t.id);
   window.fabricLeft = id => { const p = prod(id); return p ? num(p.stock) : null; };
   window.fabricAdd = (id, delta) => { const p = prod(id); if (p) p.stock = r2(num(p.stock) + delta); };
   const sec = $('tab-import'), sup = $('import-supplier'); if (!sec || !sup) return;
@@ -8623,77 +8657,68 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   const inp = 'bg-white border border-slate-200 rounded-lg text-sm px-3 py-2';
   sec.insertAdjacentHTML('beforeend', `<div class="flex gap-2 mb-3"><button type="button" id="vt-t0" class="flex-1 py-2 rounded-lg font-semibold text-sm">Nhập kho</button><button type="button" id="vt-t1" class="flex-1 py-2 rounded-lg font-semibold text-sm">Vải tồn</button></div>`);
   sec.appendChild(main);
-  sec.insertAdjacentHTML('beforeend', `<div id="vt-panel" class="vt-panel bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
-     <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-base font-bold text-slate-800">Quản lý vải tồn</h3><p class="text-xs text-slate-500 mt-1">Thêm loại vải và điều chỉnh tồn; dữ liệu nằm cùng danh mục sản phẩm trên Firebase.</p></div><div class="flex flex-wrap gap-2"><button type="button" id="vt-add-type" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><i class="fa-solid fa-plus mr-1"></i>Thêm loại vải</button><button type="button" id="vt-history-toggle" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Xem lịch sử</button></div></div>
-     <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,15rem)_auto_auto] gap-2 items-end"><label class="block text-xs font-semibold text-slate-600">Lo\u1ea1i v\u1ea3i<select id="vt-kind" class="${inp} mt-1 w-full"></select></label><label class="block text-xs font-semibold text-slate-600">Số lượng<input id="vt-qty" type="number" min="0" step="any" placeholder="Số lượng thêm" class="${inp} mt-1 w-full"></label><button type="button" id="vt-save" class="h-10 bg-emerald-700 text-white rounded-lg px-4 text-sm font-semibold"></button><button type="button" id="vt-cancel" class="hidden h-10 ${inp}">Hủy sửa</button></div>
-    <div id="vt-list" class="grid gap-2"></div><section id="vt-history" class="hidden border-t border-slate-200 pt-4"><h4 class="text-sm font-bold text-slate-800 mb-2">Lịch sử thêm và điều chỉnh</h4><div id="vt-history-list" class="grid gap-2"></div></section></div>`);
+  sec.insertAdjacentHTML('beforeend', `<div id="vt-panel" class="vt-panel bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-base font-bold text-slate-800">Kiểm tồn vải</h3><button type="button" id="vt-history-toggle" class="${inp} font-semibold text-slate-700">Xem lịch sử</button></div>
+    <p class="text-xs text-slate-500">Mỗi loại chỉ điền một ô: "Nhập thêm" để cộng vào tồn, hoặc "Thực đếm" để đặt lại tồn theo số đếm được.</p>
+    ${TYPES.map(t => `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end border-t border-slate-100 pt-3" data-id="${t.id}"><div><b class="block text-sm text-slate-800">${t.name}</b><span class="text-xs text-slate-500">Tồn: <strong data-left>…</strong></span></div><label class="text-xs text-slate-600">Nhập thêm<input data-add type="number" min="0" step="any" class="${inp} w-full"></label><label class="text-xs text-slate-600">Thực đếm<input data-count type="number" min="0" step="any" class="${inp} w-full"></label><span data-diff class="text-xs font-semibold text-slate-600 pb-2"></span></div>`).join('')}
+    <input id="vt-note" placeholder="Ghi chú (không bắt buộc)" class="${inp} w-full">
+    <button type="button" id="vt-save" class="w-full bg-emerald-700 text-white rounded-lg py-2.5 text-sm font-semibold">Lưu tồn vải</button>
+    <section id="vt-history" class="hidden border-t border-slate-200 pt-4"><div id="vt-history-list" class="grid gap-2"></div></section></div>`);
   sup.parentElement.insertAdjacentHTML('afterend', `<div><label class="block text-sm font-medium text-slate-600 mb-1">Loại vải *</label><select id="vt-pick" class="${inp} w-full"></select></div>
     <div><label class="block text-sm font-medium text-slate-600 mb-1">Số lượng vải *</label><input id="vt-use" type="number" min="0" step="any" class="${inp} w-full"></div>`);
-  let editing = null;
   function tab(i) {
     main.classList.toggle('hidden', i === 1); $('vt-panel').classList.toggle('hidden', i !== 1);
     [0, 1].forEach(k => { $('vt-t' + k).className = 'flex-1 py-2 rounded-lg font-semibold text-sm ' + (k === i ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600'); });
-  }
-  function form(id) {
-     editing = id; const f = id ? prod(id) : null;
-     const selected=$('vt-kind').value||'trai'; $('vt-kind').value=f?fabricKind(f):selected; $('vt-kind').disabled=!!f; $('vt-qty').value = f ? num(f.stock) : ''; $('vt-qty').placeholder = f ? 'Tồn mới' : 'Số lượng thêm';
-    $('vt-save').innerHTML = f ? '<i class="fa-solid fa-check mr-1"></i>Lưu tồn' : '<i class="fa-solid fa-plus mr-1"></i>Thêm vải'; $('vt-cancel').classList.toggle('hidden', !f);
   }
   function renderFabricHistory(){
     const panel=$('vt-history-list');if(!panel)return;
     const logs=(window.historyData||[]).filter(h=>h&&h.type==='ADJUST'&&(h.source==='fabric-stock'||(h.items||[]).some(i=>isFab({name:i.name})||isFab(prod(i.id))))).sort((a,b)=>(Number(b.timestamp)||0)-(Number(a.timestamp)||0)).slice(0,100);
     panel.innerHTML=logs.length?logs.map(h=>`<article class="vt-history-card"><div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-sm text-slate-800">${E(h.partner||'Điều chỉnh vải tồn')}</b><small class="block text-xs text-slate-500 mt-1">${E(h.date||new Date(Number(h.timestamp)||Date.now()).toLocaleString('vi-VN'))}</small></div><span class="text-xs font-semibold text-slate-500">${(h.items||[]).length} mục</span></div><div class="mt-2 grid gap-1">${(h.items||[]).map(i=>`<div class="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-1.5 text-xs"><span class="text-slate-700">${E(i.name||'VẢI TỒN')} · ${num(i.oldStock)} → ${num(i.newStock)}</span><b class="${num(i.newStock)-num(i.oldStock)>=0?'text-emerald-700':'text-rose-700'}">${num(i.newStock)-num(i.oldStock)>0?'+':''}${r2(num(i.newStock)-num(i.oldStock))}</b></div>`).join('')}</div></article>`).join(''):'<p class="py-4 text-center text-sm text-slate-500">Chưa có lịch sử vải tồn.</p>';
   }
-   let last = '', seededNhung = false;
+  const rows = () => [...$('vt-panel').querySelectorAll('[data-id]')];
+  const q = (row, k) => row.querySelector('[data-' + k + ']');
+  function preview(row) {
+    const p = prod(row.dataset.id), a = q(row,'add').value, c = q(row,'count').value;
+    const d = !p ? 0 : c !== '' ? r2(num(c) - num(p.stock)) : num(a);
+    q(row,'diff').textContent = a !== '' && c !== '' ? 'Chỉ điền một ô' : (a === '' && c === '') ? '' : 'Chênh lệch: ' + (d > 0 ? '+' : '') + d.toLocaleString('vi-VN');
+  }
   window.renderFabrics = function () {
-     migrateLegacyFabricTypes();
-     if(!seededNhung&&window.cloudConnected&&!(window.products||[]).some(p=>fabricNorm(p.fabricTypeName||p.name)==='vai nhung')){
-       seededNhung=true;const p={id:'fabric-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),code:'',name:'VẢI NHUNG',category:'VẢI TỒN',fabricStock:true,fabricTypeId:'fabric-vai-nhung',fabricTypeName:'VẢI NHUNG',importPrice:0,sellPrice:0,stock:0,minStock:0};window.products.push(p);saveData();if(typeof renderProducts==='function')renderProducts();
-     }
-     const list=(window.products||[]).filter(isFab).map(p=>({id:String(p.id),name:fabricName(p),left:num(p.stock),kind:fabricKind(p)}));
     const fabs = (window.products || []).filter(isFab);
-    const value = fabs.reduce((t, p) => t + num(p.stock) * num(p.sellPrice), 0);
     if ($('cr-fab-value')) {
-      $('cr-fab-value').textContent = formatVND(value);
-      const noPrice = fabs.some(p => num(p.stock) > 0 && !num(p.sellPrice));
-       const byType=kind=>r2(fabs.filter(p=>fabricKind(p)===kind).reduce((t,p)=>t+num(p.stock),0)); $('cr-fab-note').textContent=fabricTypes().map(t=>t.name+': '+byType(t.id).toLocaleString('vi-VN')).join(' · ')+(noPrice ? ' · có loại chưa có giá bán' : '');
+      $('cr-fab-value').textContent = formatVND(fabs.reduce((t, p) => t + num(p.stock) * num(p.sellPrice), 0));
+      $('cr-fab-note').textContent = TYPES.map(t => t.name + ': ' + num((typeProd(t) || {}).stock).toLocaleString('vi-VN')).join(' · ') + (fabs.some(p => num(p.stock) > 0 && !num(p.sellPrice)) ? ' · có loại chưa có giá bán' : '');
     }
-     const types=fabricTypes(),kindSelect=$('vt-kind'),prevKind=kindSelect.value;
-     kindSelect.innerHTML=types.map(t=>`<option value="${E(t.id)}">${E(t.name)}</option>`).join('')||'<option value="">Chưa có loại vải</option>';
-     if(types.some(t=>t.id===prevKind))kindSelect.value=prevKind;
-     renderFabricHistory(); const key = JSON.stringify(list); if (key === last) return; last = key;
+    rows().forEach(row => { const p = prod(row.dataset.id); q(row,'left').textContent = p ? num(p.stock).toLocaleString('vi-VN') : '…'; preview(row); });
     const pick = $('vt-pick').value;
-    $('vt-pick').innerHTML = list.map(f => `<option value="${E(f.id)}">${E(f.name)} (còn ${f.left})</option>`).join('') || '<option value="">Chưa có sản phẩm VẢI TỒN</option>';
-    if (list.some(f => f.id === pick)) $('vt-pick').value = pick;
-    $('vt-list').innerHTML = list.length ? list.map(f => `<article class="vt-stock-row"><div class="min-w-0"><b class="block text-sm text-slate-800">${E(f.name)}</b><small class="text-xs text-slate-500">Số lượng tồn hiện tại</small></div><strong class="vt-stock-qty">${f.left.toLocaleString('vi-VN')}</strong><button type="button" data-e="${E(f.id)}" aria-label="Điều chỉnh số lượng ${E(f.name)}" title="Điều chỉnh số lượng" class="vt-edit"><i class="fa-solid fa-sliders"></i></button><button type="button" data-d="${E(f.id)}" aria-label="Xóa ${E(f.name)}" title="Xóa vải tồn" class="vt-delete"><i class="fa-solid fa-trash"></i></button></article>`).join('') : '<p class="text-sm text-slate-500">Chưa có sản phẩm VẢI TỒN.</p>';
+    $('vt-pick').innerHTML = TYPES.map(t => { const p = typeProd(t); return `<option value="${t.id}"${p ? '' : ' disabled'}>${t.name} (${p ? 'còn ' + num(p.stock) : 'đang tải'})</option>`; }).join('');
+    if (pick) $('vt-pick').value = pick;
+    renderFabricHistory();
   };
-   $('vt-add-type').onclick=()=>{const raw=window.prompt('Tên loại vải mới (ví dụ: Vải nhung):');if(!raw||!raw.trim())return;const label=raw.trim().replace(/\s+/g,' '),name=(/^vải\s/i.test(label)?label:'Vải '+label).toLocaleUpperCase('vi-VN');if(fabricTypes().some(t=>fabricNorm(t.name)===fabricNorm(name))){showToast('Loại vải này đã có.','error');return;}const kind='fabric-'+fabricNorm(name).replace(/\s+/g,'-'),created={id:'fabric-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),code:'',name,category:'VẢI TỒN',fabricStock:true,fabricTypeId:kind,fabricTypeName:name,importPrice:0,sellPrice:0,stock:0,minStock:0};window.products.push(created);saveData();renderProducts();window.renderFabrics();$('vt-kind').value=kind;form(null);showToast('Đã thêm loại '+name+' vào danh mục sản phẩm dùng chung.');};
-   $('vt-t0').onclick = () => tab(0); $('vt-t1').onclick = () => tab(1);
-  $('vt-history-toggle').onclick=()=>{const box=$('vt-history'),open=box.classList.contains('hidden');box.classList.toggle('hidden',!open);$('vt-history-toggle').innerHTML=open?'<i class="fa-solid fa-eye-slash mr-1.5"></i>Ẩn lịch sử':'<i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Xem lịch sử';renderFabricHistory();};
-  $('vt-cancel').onclick = () => form(null);
+  $('vt-t0').onclick = () => tab(0); $('vt-t1').onclick = () => tab(1);
+  $('vt-panel').addEventListener('input', e => { const row = e.target.closest('[data-id]'); if (row) preview(row); });
+  $('vt-history-toggle').onclick = () => { const open = !$('vt-history').classList.toggle('hidden'); $('vt-history-toggle').textContent = open ? 'Ẩn lịch sử' : 'Xem lịch sử'; };
   $('vt-save').onclick = () => {
-     const kind=$('vt-kind').value, type=fabricTypes().find(t=>t.id===kind), name=type?type.name:'', raw=$('vt-qty').value, qty=Number(raw);
-    if (!name || raw === '' || !(qty >= 0)) { showToast('Nhập số lượng hợp lệ.', 'error'); return; }
-    const p = editing ? prod(editing) : null;
-     const same=!editing&&window.products.find(x=>isFab(x)&&fabricKind(x)===kind);
-    if (p) {
-      const oldStock = num(p.stock);
-      if (oldStock !== r2(qty)) {
-        const reason = window.prompt('Lý do điều chỉnh tồn vải:');
-        if (!reason || !reason.trim()) { showToast('Cần ghi lý do để điều chỉnh tồn.', 'error'); return; }
-        logStockAdjustments([{ id: p.id, code: p.code, name: p.name, oldStock, newStock: r2(qty) }], reason.trim(), 'fabric-stock');
-      }
-      p.stock = r2(qty);
+    const changes = [];
+    for (const row of rows()) {
+      const a = q(row,'add').value, c = q(row,'count').value;
+      if (a === '' && c === '' && !q(row,'add').validity.badInput && !q(row,'count').validity.badInput) continue;
+      const p = prod(row.dataset.id), v = Number(c !== '' ? c : a);
+      if (!p || (a !== '' && c !== '') || (a === '' && c === '') || !(v >= 0)) { showToast('Kiểm tra lại số lượng: mỗi loại chỉ điền một ô, không âm.', 'error'); return; }
+      const newStock = r2(c !== '' ? v : num(p.stock) + v);
+      if (newStock !== num(p.stock)) changes.push({ p, kind: c !== '' ? 'count' : 'add', entry: { id: p.id, code: p.code, name: p.name, oldStock: num(p.stock), newStock } });
     }
-    else if (same) { const oldStock=num(same.stock),newStock=r2(oldStock+qty); if(newStock!==oldStock)logStockAdjustments([{id:same.id,code:same.code,name:same.name,oldStock,newStock}],'Bổ sung vải tồn','fabric-stock'); same.stock=newStock; }
-     else { const created={id:'fabric-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),code:'',name,category:'VẢI TỒN',fabricStock:true,fabricTypeId:kind,fabricTypeName:name,importPrice:0,sellPrice:0,stock:r2(qty),minStock:0};window.products.push(created);if(created.stock)logStockAdjustments([{id:created.id,code:'',name:created.name,oldStock:0,newStock:created.stock}],'Thêm vải tồn','fabric-stock'); }
-    saveData(); renderProducts(); form(null); window.renderFabrics(); showToast(same ? 'Đã cộng ' + qty + ' vào ' + same.name + ', tồn mới: ' + same.stock : 'Đã lưu vải.');
+    if (!changes.length) { showToast('Chưa có thay đổi nào.', 'error'); return; }
+    const note = $('vt-note').value.trim();
+    for (const [kind, label] of [['add', 'Bổ sung vải tồn'], ['count', 'Kiểm kê vải tồn']]) {
+      const list = changes.filter(x => x.kind === kind);
+      if (list.length) logStockAdjustments(list.map(x => x.entry), note || label, 'fabric-stock');
+    }
+    changes.forEach(x => { x.p.stock = x.entry.newStock; });
+    $('vt-panel').querySelectorAll('input').forEach(x => { x.value = ''; });
+    saveData(); renderProducts(); window.renderFabrics(); showToast('Đã lưu tồn vải.');
   };
-  $('vt-list').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.e) return form(b.dataset.e);
-    const p = prod(b.dataset.d); if (p) { form(null); deleteProduct(p.id); }
-  };
+  const originalDelete = window.deleteProduct;
+  if (originalDelete) window.deleteProduct = id => TYPES.some(t => t.id === String(id)) ? showToast('Đây là loại vải cố định, không xóa được.', 'error') : originalDelete(id);
   const original = window.processImport;
   window.processImport = function () {
     /* phiếu chỉ nhập chính vải thì không bắt trừ vải */
@@ -8709,7 +8734,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
       saveData(); renderProducts(); $('vt-use').value = ''; window.renderFabrics();
     }
   };
-  tab(0); form(null); window.renderFabrics(); document.addEventListener('app:data-changed', window.renderFabrics);
+  tab(0); window.renderFabrics(); document.addEventListener('app:data-changed', window.renderFabrics);
 })();
 </script>
 <style id="maintenance-responsive">
