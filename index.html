@@ -866,7 +866,6 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                                         <th class="px-4 py-3 w-14 text-center">STT</th>
                                         <th class="px-4 py-3">Khách hàng</th>
                                         <th class="px-4 py-3 text-center">Số đơn</th>
-                                        <th class="px-4 py-3 text-right">Tổng mua</th>
                                         <th class="px-4 py-3 text-center">Thao tác</th>
                                     </tr>
                                 </thead>
@@ -1095,7 +1094,7 @@ table{font-size:14px}th{font-size:12px}
 }
 </style>
 </head><body>
-<div id="setup">Chưa cấu hình Firebase – đang chạy chế độ thử nghiệm (lưu trên trình duyệt). Điền <code>firebaseConfig</code> trong file để dùng realtime.</div>
+<div id="setup">Chưa kết nối được Firebase chính. Dữ liệu nghiệp vụ chỉ lưu trên Firebase đã cấu hình.</div>
 <main>
   <span id="mode" hidden></span>
   <div id="tab-tc" class="tabpane on"></div>
@@ -1128,41 +1127,26 @@ const norm = v => ({employees:v.employees||{}, orders:v.orders||{}, guests:v.gue
 const store = {
   init(render){
     this.render = render;
-    if(useFb){
-      firebase.initializeApp(firebaseConfig);
-      db = firebase.database().ref(ROOT);
-      document.getElementById('mode').textContent = 'Firebase dùng chung với kho';
-      db.on('value', s => { data = norm(s.val()||{}); render(); if(!seedDone){ seedDone = true; seedAll(); } });
-    } else {
-      try{ data = norm(JSON.parse(localStorage.getItem(ROOT))||{}); }catch(e){}
-      document.getElementById('setup').style.display = 'block';
-      document.getElementById('mode').textContent = 'Chế độ thử nghiệm';
-      window.addEventListener('storage', () => { try{ data = norm(JSON.parse(localStorage.getItem(ROOT))||{}); render(); }catch(e){} });
-      seedDone = true; seedAll();
-      render();
-    }
+        if(!useFb){
+          document.getElementById('setup').style.display = 'block';
+          document.getElementById('mode').textContent = 'Không thể kết nối Firebase';
+          render(); return;
+        }
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database().ref(ROOT);
+        document.getElementById('mode').textContent = 'Firebase dùng chung với kho';
+        db.on('value', s => { data = norm(s.val()||{}); render(); if(!seedDone){ seedDone = true; seedAll(); } });
   },
-  key(){ return useFb ? db.push().key : Date.now().toString(36)+Math.random().toString(36).slice(2,6); },
+  key(){ return db.push().key; },
   replace(o){
     const v = norm(o);
-    if(useFb) return db.set(v);
-    data = v; localStorage.setItem(ROOT, JSON.stringify(data)); this.render();
+    return db.set(v);
   },
   setMany(upd){
-    if(useFb) return db.update(upd);
-    Object.entries(upd).forEach(([path,val]) => {
-      const p = path.split('/'); let o = data;
-      p.slice(0,-1).forEach(k => o = o[k] = o[k]||{});
-      if(val===null) delete o[p[p.length-1]]; else o[p[p.length-1]] = val;
-    });
-    localStorage.setItem(ROOT, JSON.stringify(data)); this.render();
+    return db.update(upd);
   },
   set(path, val){
-    if(useFb) return db.child(path).set(val);
-    const p = path.split('/'); let o = data;
-    p.slice(0,-1).forEach(k => o = o[k] = o[k]||{});
-    if(val===null) delete o[p[p.length-1]]; else o[p[p.length-1]] = val;
-    localStorage.setItem(ROOT, JSON.stringify(data)); this.render();
+    return db.child(path).set(val);
   }
 };
 
@@ -1978,7 +1962,7 @@ table{font-size:14px}th{font-size:12px}
   const sync = () => R.classList.toggle('dk', P ? P.classList.contains('dark') : matchMedia('(prefers-color-scheme:dark)').matches);
   sync(); if(P) new MutationObserver(sync).observe(P,{attributes:true,attributeFilter:['class']}); })();
 
-/* ====== Firebase CHÍNH (dùng chung với Quản lý kho, dự án trinhd-9ddf5). Dữ liệu Toa CK nằm ở kho_hang/luong/employees + history ====== */
+/* ====== Firebase duy nhất của ứng dụng; dữ liệu Toa CK nằm trong kho_hang/luong ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyB5u2TwGLx6d7xJsgyFVG8KVNJOqpq69uY",
   authDomain: "trinhd-9ddf5.firebaseapp.com",
@@ -1988,14 +1972,12 @@ const firebaseConfig = {
   messagingSenderId: "83255259757",
   appId: "1:83255259757:web:aa18ffeba20d2950428564"
 };
-/* Firebase CŨ (file 2.html – "Quản Lý Tiền Lương"): nguồn để chuyển dữ liệu Toa CK sang Firebase chính */
-const OLD_DB = 'https://quanlytienluong-7d2f4-default-rtdb.asia-southeast1.firebasedatabase.app/luong';
 const ROOT = 'kho_hang/luong', C = 'employees';
 /* ==================================================== */
 
 let data = {employees:{}, history:{}, workers:{}, meta:{}};
-const loaded = {employees:false, history:false, meta:false};
-let root = null, year = new Date().getFullYear(), editing = null, onlyData = true, searchQ = '', visible = [], autoTried = false, migrating = false;
+        const loaded = {employees:false, history:false};
+        let root = null, year = new Date().getFullYear(), editing = null, onlyData = true, searchQ = '', visible = [];
 const pinned = new Set(), openCards = new Set(), payPages = new Map(), pages = new Map(), opened = new Set();
 const PAGE = 5;
 
@@ -2047,7 +2029,6 @@ document.getElementById('sub-list').innerHTML = `
     <input id="new-emp" placeholder="Tên nhân viên mới" onkeydown="if(event.key==='Enter')addEmp()">
     <button onclick="addEmp()"><i class="fa-solid fa-plus"></i> Thêm nhân viên</button>
     <details class="dd"><summary><i class="fa-solid fa-ellipsis"></i> Công cụ</summary><div class="menu">
-      <button onclick="this.closest('details').open=false;importLegacy(true)"><i class="fa-solid fa-cloud-arrow-down"></i> Chuyển dữ liệu cũ từ Firebase cũ (2.html)</button>
       <button onclick="this.closest('details').open=false;document.getElementById('rf').click()"><i class="fa-solid fa-file-import"></i> Nhập từ file sao lưu .json (2.html)</button>
       <button onclick="this.closest('details').open=false;seedFromWorkers()"><i class="fa-solid fa-rotate"></i> Lấy danh sách từ Tiền Công Thợ</button>
       <button onclick="this.closest('details').open=false;exportCsv()"><i class="fa-solid fa-file-csv"></i> Xuất CSV Toa CK</button>
@@ -2298,27 +2279,12 @@ function planLegacy(src){
   });
   return {upd, nEmp, nPay, nHist};
 }
-async function applyLegacy(src, how){
+async function applyLegacy(src){
   const {upd, nEmp, nPay, nHist} = planLegacy(src), keys = Object.keys(upd);
   for(let i=0; i<keys.length; i+=400){ const part = {}; keys.slice(i, i+400).forEach(k => part[k] = upd[k]); await store.setMany(part); }
-  await store.set('meta/toaCkImport', {at: Date.now(), how, employees: nEmp, payments: nPay, history: nHist});
   return {nEmp, nPay, nHist};
 }
 function setBanner(html){ const b = document.getElementById('setup'); b.innerHTML = html || ''; b.style.display = html ? 'block' : 'none'; }
-async function importLegacy(manual){
-  if(migrating || !root) return;
-  if(manual && data.meta.toaCkImport && !confirm('Dữ liệu cũ đã được chuyển trước đó.\nChuyển lại sẽ chỉ THÊM phần còn thiếu, nhưng các khoản bạn đã bấm "Đã thanh toán" hoặc xóa sau khi chuyển có thể xuất hiện lại.\nTiếp tục?')) return;
-  migrating = true; setBanner('<i class="fa-solid fa-spinner fa-spin"></i> Đang chuyển dữ liệu Toa CK từ Firebase cũ sang Firebase chính…');
-  try{
-    const get = async p => { const r = await fetch(`${OLD_DB}/${p}.json`); if(!r.ok) throw new Error(r.status===401||r.status===403 ? 'Firebase cũ không cho đọc công khai (HTTP '+r.status+')' : 'HTTP '+r.status); return (await r.json()) || {}; };
-    const [employees, history] = await Promise.all([get('employees'), get('history')]);
-    const r = await applyLegacy({employees, history}, 'firebase-cu');
-    setBanner(''); toast(`Đã chuyển ${r.nEmp} nhân viên mới, ${r.nPay} khoản, ${r.nHist} dòng lịch sử`);
-  }catch(err){
-    setBanner(`Không chuyển được dữ liệu từ Firebase cũ: ${esc(err.message||err)}. <button class="ghost" onclick="importLegacy(true)">Thử lại</button> <button class="ghost" onclick="document.getElementById('rf').click()">Nhập từ file sao lưu .json</button>`);
-  }
-  migrating = false;
-}
 function restoreFile(inp){
   const f = inp.files[0]; if(!f) return; const r = new FileReader();
   r.onload = async () => {
@@ -2327,25 +2293,18 @@ function restoreFile(inp){
       if(!o || typeof o!=='object' || (!o.employees && !o.history)) throw new Error('bad');
       const p = planLegacy(o);
       if(!confirm(`Thêm vào Firebase chính: ${p.nEmp} nhân viên mới, ${p.nPay} khoản, ${p.nHist} dòng lịch sử?\n(Không ghi đè dữ liệu đang có)`)){ inp.value = ''; return; }
-      const res = await applyLegacy(o, 'file'); toast(`Đã nhập ${res.nEmp} nhân viên mới, ${res.nPay} khoản, ${res.nHist} dòng lịch sử`);
+      const res = await applyLegacy(o); toast(`Đã nhập ${res.nEmp} nhân viên mới, ${res.nPay} khoản, ${res.nHist} dòng lịch sử`);
     }catch(e){ alert('File không hợp lệ (cần file sao lưu .json của 2.html)'); }
     inp.value = '';
   };
   r.readAsText(f);
 }
-function afterLoad(){
-  if(!(loaded.employees && loaded.history && loaded.meta) || autoTried) return;
-  autoTried = true;
-  if(!data.meta.toaCkImport) importLegacy(false);   /* tự chuyển dữ liệu cũ 1 lần đầu tiên */
-}
-
 /* --- Khởi động --- */
 (function init(){
   if(!window.firebase){ setBanner('Không tải được Firebase – kiểm tra kết nối mạng rồi mở lại tab.'); render(); return; }
   firebase.initializeApp(firebaseConfig);
   root = firebase.database().ref(ROOT);
-  ['employees','history','workers'].forEach(k => root.child(k).on('value', s => { data[k] = s.val()||{}; loaded[k] = true; render(); afterLoad(); }, e => setBanner('Lỗi đọc Firebase: '+esc(e.message||e))));
-  root.child('meta/toaCkImport').on('value', s => { data.meta.toaCkImport = s.val(); loaded.meta = true; afterLoad(); });
+  ['employees','history','workers'].forEach(k => root.child(k).on('value', s => { data[k] = s.val()||{}; loaded[k] = true; render(); }, e => setBanner('Lỗi đọc Firebase: '+esc(e.message||e))));
   render();
 })();
 <\/script><script>
@@ -2809,7 +2768,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getDatabase, ref, update, onValue, runTransaction, get, push } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+        import { getDatabase, ref, set, update, onValue, runTransaction, get, push } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyB5u2TwGLx6d7xJsgyFVG8KVNJOqpq69uY",
@@ -2969,7 +2928,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
                 if (d) {
                     window.taxConfig = { configured: !!d.configured, rate: Number(d.rate), ids: Array.isArray(d.ids) ? d.ids.filter(Boolean) : Object.values(d.ids || {}) };
                     base.tax = canon(window.taxConfig);
-                    try { localStorage.setItem('app_tax_cfg', JSON.stringify(window.taxConfig)); } catch (e) {} try { renderCart(); } catch (e) {}
+                    try { renderCart(); } catch (e) {}
                 }
                 if (typeof window.refreshCustomerViews === 'function') window.refreshCustomerViews();
             });
@@ -3048,17 +3007,8 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         }
 
         window.saveDataToCloud = function() {
-            try {
-                localStorage.setItem('app_products', JSON.stringify(window.products));
-                localStorage.setItem('app_categories', JSON.stringify(window.categories));
-                localStorage.setItem('app_history', JSON.stringify(window.historyData));
-                localStorage.setItem('app_customers', JSON.stringify(window.customers || []));
-                localStorage.setItem('app_customer_groups', JSON.stringify(window.customerGroups || []));
-                localStorage.setItem('app_tax_cfg', JSON.stringify(window.taxConfig || null));
-            } catch (e) { console.error('localStorage:', e); }
-
             if (!window.cloudConnected && typeof window.showToast === 'function') {
-                window.showToast('Đang offline: thay đổi chỉ lưu tạm trên máy này.', 'error');
+                window.showToast('Mất kết nối Firebase: thay đổi chưa được xác nhận đồng bộ.', 'error');
             }
             const job = buildPlan();           // tính phần thay đổi NGAY, trước khi có thay đổi tiếp theo
             if (!job) return Promise.resolve(true);
@@ -3100,7 +3050,13 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         };
         setupRealtimeSync();
         /* dữ liệu Tiền Công Thợ / Toa CK, dùng cho số liệu hôm nay trên menu */
-        ['history', 'workers', 'employees'].forEach(k => onValue(ref(database, 'kho_hang/luong/' + k), snap => {
+        window.saveWageCalculatorRates = async rates => {
+            if (!window.cloudConnected) throw new Error('Mất kết nối Firebase; chưa lưu được đơn giá.');
+            await update(ref(database, 'kho_hang/luong/meta'), { wageCalculatorRates: rates || {} });
+        };
+        window.saveOperationLog = logs => set(ref(database, 'kho_hang/operationLog'), logs || []);
+        onValue(ref(database, 'kho_hang/operationLog'), snap => document.dispatchEvent(new CustomEvent('app:operation-log', { detail: snap.val() || [] })), onSyncError);
+        ['history', 'workers', 'employees', 'meta'].forEach(k => onValue(ref(database, 'kho_hang/luong/' + k), snap => {
             (window.payData = window.payData || {})[k] = snap.val() || {};
             document.dispatchEvent(new CustomEvent('wages:data-changed', { detail: { collection: k } }));
         }, e => console.error(e)));
@@ -3109,17 +3065,11 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
     <script>
         Chart.register(ChartDataLabels);
 
-        const lsRead = (key, fallback) => {
-            try {
-                const v = JSON.parse(localStorage.getItem(key));
-                return Array.isArray(v) ? v.filter(x => x !== null && x !== undefined) : fallback;
-            } catch (e) { return fallback; }
-        };
-        window.categories = lsRead('app_categories', []);
-        window.products = lsRead('app_products', []);
-        window.historyData = lsRead('app_history', []);
-        window.customers = lsRead('app_customers', []);
-        window.customerGroups = lsRead('app_customer_groups', []).map(String);
+        window.categories = [];
+        window.products = [];
+        window.historyData = [];
+        window.customers = [];
+        window.customerGroups = [];
 
         let cart = [];
         let importCart = [];
@@ -3914,9 +3864,10 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         const TG_SET = TG_EXCLUDE.map(tgNorm);
         function tgMatch(s) { const n = tgNorm(s); return !!n && TG_SET.some(x => n === x || n.startsWith(x + ' ')); }
         function tgExcluded(item) {
+            if (item.fabricStock === true) return true;
             if (tgMatch(item.name)) return true;
             let cat = item.category;
-            if (cat === undefined) { const p = (window.products || []).find(x => String(x.id) === String(item.id)); cat = p ? p.category : ''; }
+            if (cat === undefined || item.fabricStock !== true) { const p = (window.products || []).find(x => String(x.id) === String(item.id)); if (p && p.fabricStock === true) return true; if (cat === undefined) cat = p ? p.category : ''; }
             return tgMatch(cat);
         }
         function tgOn() { const c = document.getElementById('order-apply-tg'); return !!(c && c.checked); }
@@ -5503,7 +5454,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
     let page = Number(window.__custPage) || 1; if (page > pages) page = pages; if (page < 1) page = 1; window.__custPage = page;
     const pageRows = rows.slice((page - 1) * CUST_PER, page * CUST_PER);
     tbody.innerHTML = rows.length === 0
-      ? `<tr><td colspan="5" class="text-center py-8 text-slate-400">${all.length ? 'Không tìm thấy khách hàng' : 'Chưa có khách hàng nào. Hãy thêm khách hàng đầu tiên!'}</td></tr>`
+      ? `<tr><td colspan="4" class="text-center py-8 text-slate-400">${all.length ? 'Không tìm thấy khách hàng' : 'Chưa có khách hàng nào. Hãy thêm khách hàng đầu tiên!'}</td></tr>`
       : pageRows.map((c, idx) => {
         const s = stats[c.id] || { n: 0, total: 0 };
         const w = String(c.name || '?').trim().split(/\s+/), ini = (w[w.length - 1][0] || '?').toUpperCase();
@@ -5514,7 +5465,6 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
           <td data-label="STT" class="px-4 py-2 text-center pd-num font-semibold text-slate-500">${(page - 1) * CUST_PER + idx + 1}</td>
           <td data-label="Khách hàng" class="px-4 py-2"><div class="pd-cust"><span class="pd-av" style="background:${col}1f;color:${col}">${esc(ini)}</span><div class="min-w-0"><div class="pd-name truncate">${esc(c.name)}</div>${sub ? `<div class="pd-code truncate">${sub}</div>` : ''}<div class="mt-0.5">${c.group ? `<span class="cg-tag" title="Nhóm khách hàng">${esc(c.group)}</span>` : '<span class="cg-tag cg-none">Chưa phân nhóm</span>'}</div></div></div></td>
           <td data-label="Số đơn" class="px-4 py-2 text-center pd-num ${s.n ? 'font-semibold text-slate-800' : 'text-slate-300'}">${s.n || '—'}</td>
-          <td data-label="Tổng mua" class="px-4 py-2 text-right pd-num"><span class="pd-sell">${s.total ? formatVND(s.total) : '<span class="text-slate-300">—</span>'}</span><button onclick="editCustomerTotal('${c.id}')" title="Sửa tổng mua" aria-label="Sửa tổng mua" class="ml-1.5 text-slate-400 hover:text-blue-600"><i class="fa-solid fa-pen text-[11px]"></i></button></td>
           <td data-label="Thao tác" class="px-4 py-2 text-center whitespace-nowrap"><div class="pd-act">
             <button type="button" class="v" onclick="viewCustomerOrders('${c.id}')" title="Xem đơn hàng" aria-label="Xem đơn hàng"><i class="fa-solid fa-receipt"></i></button>
             <button type="button" class="e" onclick="editCustomer('${c.id}')" title="Sửa khách hàng" aria-label="Sửa khách hàng"><i class="fa-solid fa-pen-to-square"></i></button>
@@ -5926,7 +5876,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
   };
 
   window.__customerKeyOf = customerKeyOf;
-  try { window.taxConfig = JSON.parse(localStorage.getItem('app_tax_cfg') || 'null'); } catch (e) { window.taxConfig = null; }
+  window.taxConfig = null;
   const foldT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase().trim();
   const autoTaxed = c => { const f = foldT(c.name).replace(/^(chi|anh|co|chu|ban)\s+/, ''); return f === 'diem ngoc' || f === 'hang'; };
   window.getTaxConfig = function () {
@@ -5953,7 +5903,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
 /* ===== Nhập khách hàng & doanh thu từ file Quản lý lương (tab Bán Hàng) ===== */
 (function () {
   const $ = id => document.getElementById(id);
-  const SRC_URLS = ['https://trinhd-9ddf5-default-rtdb.asia-southeast1.firebasedatabase.app/kho_hang/luong/sales.json', 'https://quanlytienluong-7d2f4-default-rtdb.asia-southeast1.firebasedatabase.app/luong/sales.json'];
+  const SRC_URLS = ['https://trinhd-9ddf5-default-rtdb.asia-southeast1.firebasedatabase.app/kho_hang/luong/sales.json'];
   let plan = null;
 
   const norm = n => String(n || '').trim().replace(/\s+/g, ' ');
@@ -8658,10 +8608,12 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   const E = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FABRIC_NAMES={trai:'V\u1ea2I T\u1ed2N TRAI',gai:'V\u1ea2I T\u1ed2N G\u00c1I'};
   const fabricNorm=v=>String(v==null?'':v).toLowerCase().replace(/\u0111/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  const isFab=p=>!!p&&[p.name,p.category].some(v=>/^vai ton( |$)/.test(fabricNorm(v)));
+   const isFab=p=>!!p&&(p.fabricStock===true||[p.name,p.category].some(v=>/^vai ton( |$)/.test(fabricNorm(v))));
   const explicitFabricKind=p=>{const vals=[p&&p.name,p&&p.category].map(fabricNorm);if(vals.some(v=>/^vai ton gai(?: |$)/.test(v)))return 'gai';if(vals.some(v=>/^vai ton trai(?: |$)/.test(v)))return 'trai';return null;};
-  const fabricKind=p=>explicitFabricKind(p)||'trai';
-  function migrateLegacyFabricTypes(){let changed=false;for(const p of window.products||[]){if(!isFab(p))continue;const kind=explicitFabricKind(p)||'trai',n=fabricNorm(p.name),c=fabricNorm(p.category);if(n==='vai ton'){p.name=FABRIC_NAMES[kind];changed=true;}if(!explicitFabricKind(p)||c==='vai ton'){p.category=FABRIC_NAMES[kind];changed=true;}}if(changed){try{const r=saveData();if(r&&typeof r.catch==='function')r.catch(e=>console.error('Fabric type migration sync failed:',e));}catch(e){console.error(e);}if(typeof renderProducts==='function')renderProducts();}}
+   const fabricKind=p=>p&&p.fabricTypeId?String(p.fabricTypeId):(explicitFabricKind(p)||'trai');
+   const fabricName=p=>p&&p.fabricStock&&p.fabricTypeName?String(p.fabricTypeName):(FABRIC_NAMES[fabricKind(p)]||String(p&&p.name||'VẢI TỒN'));
+   const fabricTypes=()=>{const seen=new Set();return (window.products||[]).filter(isFab).map(p=>({id:fabricKind(p),name:fabricName(p),product:p})).filter(x=>{if(seen.has(x.id))return false;seen.add(x.id);return true;});};
+   function migrateLegacyFabricTypes(){let changed=false;for(const p of window.products||[]){if(!isFab(p)||p.fabricStock)continue;const kind=explicitFabricKind(p)||'trai',n=fabricNorm(p.name),c=fabricNorm(p.category);if(n==='vai ton'){p.name=FABRIC_NAMES[kind];changed=true;}if(!explicitFabricKind(p)||c==='vai ton'){p.category=FABRIC_NAMES[kind];changed=true;}}if(changed){try{const r=saveData();if(r&&typeof r.catch==='function')r.catch(e=>console.error('Fabric type migration sync failed:',e));}catch(e){console.error(e);}if(typeof renderProducts==='function')renderProducts();}}
   const prod = id => (window.products || []).find(p => String(p.id) === String(id));
   window.fabricLeft = id => { const p = prod(id); return p ? num(p.stock) : null; };
   window.fabricAdd = (id, delta) => { const p = prod(id); if (p) p.stock = r2(num(p.stock) + delta); };
@@ -8672,8 +8624,8 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   sec.insertAdjacentHTML('beforeend', `<div class="flex gap-2 mb-3"><button type="button" id="vt-t0" class="flex-1 py-2 rounded-lg font-semibold text-sm">Nhập kho</button><button type="button" id="vt-t1" class="flex-1 py-2 rounded-lg font-semibold text-sm">Vải tồn</button></div>`);
   sec.appendChild(main);
   sec.insertAdjacentHTML('beforeend', `<div id="vt-panel" class="vt-panel bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-base font-bold text-slate-800">Quản lý vải tồn</h3><p class="text-xs text-slate-500 mt-1">Tên vải được cố định; nhập thêm hoặc điều chỉnh số lượng tồn.</p></div><button type="button" id="vt-history-toggle" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Xem lịch sử</button></div>
-    <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,15rem)_auto_auto] gap-2 items-end"><label class="block text-xs font-semibold text-slate-600">Lo\u1ea1i v\u1ea3i<select id="vt-kind" class="${inp} mt-1 w-full"><option value="trai">${FABRIC_NAMES.trai}</option><option value="gai">${FABRIC_NAMES.gai}</option></select></label><label class="block text-xs font-semibold text-slate-600">Số lượng<input id="vt-qty" type="number" min="0" step="any" placeholder="Số lượng thêm" class="${inp} mt-1 w-full"></label><button type="button" id="vt-save" class="h-10 bg-emerald-700 text-white rounded-lg px-4 text-sm font-semibold"></button><button type="button" id="vt-cancel" class="hidden h-10 ${inp}">Hủy sửa</button></div>
+     <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-base font-bold text-slate-800">Quản lý vải tồn</h3><p class="text-xs text-slate-500 mt-1">Thêm loại vải và điều chỉnh tồn; dữ liệu nằm cùng danh mục sản phẩm trên Firebase.</p></div><div class="flex flex-wrap gap-2"><button type="button" id="vt-add-type" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><i class="fa-solid fa-plus mr-1"></i>Thêm loại vải</button><button type="button" id="vt-history-toggle" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Xem lịch sử</button></div></div>
+     <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,15rem)_auto_auto] gap-2 items-end"><label class="block text-xs font-semibold text-slate-600">Lo\u1ea1i v\u1ea3i<select id="vt-kind" class="${inp} mt-1 w-full"></select></label><label class="block text-xs font-semibold text-slate-600">Số lượng<input id="vt-qty" type="number" min="0" step="any" placeholder="Số lượng thêm" class="${inp} mt-1 w-full"></label><button type="button" id="vt-save" class="h-10 bg-emerald-700 text-white rounded-lg px-4 text-sm font-semibold"></button><button type="button" id="vt-cancel" class="hidden h-10 ${inp}">Hủy sửa</button></div>
     <div id="vt-list" class="grid gap-2"></div><section id="vt-history" class="hidden border-t border-slate-200 pt-4"><h4 class="text-sm font-bold text-slate-800 mb-2">Lịch sử thêm và điều chỉnh</h4><div id="vt-history-list" class="grid gap-2"></div></section></div>`);
   sup.parentElement.insertAdjacentHTML('afterend', `<div><label class="block text-sm font-medium text-slate-600 mb-1">Loại vải *</label><select id="vt-pick" class="${inp} w-full"></select></div>
     <div><label class="block text-sm font-medium text-slate-600 mb-1">Số lượng vải *</label><input id="vt-use" type="number" min="0" step="any" class="${inp} w-full"></div>`);
@@ -8683,8 +8635,8 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     [0, 1].forEach(k => { $('vt-t' + k).className = 'flex-1 py-2 rounded-lg font-semibold text-sm ' + (k === i ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600'); });
   }
   function form(id) {
-    editing = id; const f = id ? prod(id) : null;
-    const selected=$('vt-kind').value||'trai'; $('vt-kind').value=f?fabricKind(f):selected; $('vt-kind').disabled=!!f; $('vt-qty').value = f ? num(f.stock) : ''; $('vt-qty').placeholder = f ? 'Tồn mới' : 'Số lượng thêm';
+     editing = id; const f = id ? prod(id) : null;
+     const selected=$('vt-kind').value||'trai'; $('vt-kind').value=f?fabricKind(f):selected; $('vt-kind').disabled=!!f; $('vt-qty').value = f ? num(f.stock) : ''; $('vt-qty').placeholder = f ? 'Tồn mới' : 'Số lượng thêm';
     $('vt-save').innerHTML = f ? '<i class="fa-solid fa-check mr-1"></i>Lưu tồn' : '<i class="fa-solid fa-plus mr-1"></i>Thêm vải'; $('vt-cancel').classList.toggle('hidden', !f);
   }
   function renderFabricHistory(){
@@ -8692,30 +8644,38 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     const logs=(window.historyData||[]).filter(h=>h&&h.type==='ADJUST'&&(h.source==='fabric-stock'||(h.items||[]).some(i=>isFab({name:i.name})||isFab(prod(i.id))))).sort((a,b)=>(Number(b.timestamp)||0)-(Number(a.timestamp)||0)).slice(0,100);
     panel.innerHTML=logs.length?logs.map(h=>`<article class="vt-history-card"><div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-sm text-slate-800">${E(h.partner||'Điều chỉnh vải tồn')}</b><small class="block text-xs text-slate-500 mt-1">${E(h.date||new Date(Number(h.timestamp)||Date.now()).toLocaleString('vi-VN'))}</small></div><span class="text-xs font-semibold text-slate-500">${(h.items||[]).length} mục</span></div><div class="mt-2 grid gap-1">${(h.items||[]).map(i=>`<div class="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-1.5 text-xs"><span class="text-slate-700">${E(i.name||'VẢI TỒN')} · ${num(i.oldStock)} → ${num(i.newStock)}</span><b class="${num(i.newStock)-num(i.oldStock)>=0?'text-emerald-700':'text-rose-700'}">${num(i.newStock)-num(i.oldStock)>0?'+':''}${r2(num(i.newStock)-num(i.oldStock))}</b></div>`).join('')}</div></article>`).join(''):'<p class="py-4 text-center text-sm text-slate-500">Chưa có lịch sử vải tồn.</p>';
   }
-  let last = '';
+   let last = '', seededNhung = false;
   window.renderFabrics = function () {
-    migrateLegacyFabricTypes(); const list=(window.products||[]).filter(isFab).map(p=>({id:String(p.id),name:FABRIC_NAMES[fabricKind(p)],left:num(p.stock),kind:fabricKind(p)}));
+     migrateLegacyFabricTypes();
+     if(!seededNhung&&window.cloudConnected&&!(window.products||[]).some(p=>fabricNorm(p.fabricTypeName||p.name)==='vai nhung')){
+       seededNhung=true;const p={id:'fabric-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),code:'',name:'VẢI NHUNG',category:'VẢI TỒN',fabricStock:true,fabricTypeId:'fabric-vai-nhung',fabricTypeName:'VẢI NHUNG',importPrice:0,sellPrice:0,stock:0,minStock:0};window.products.push(p);saveData();if(typeof renderProducts==='function')renderProducts();
+     }
+     const list=(window.products||[]).filter(isFab).map(p=>({id:String(p.id),name:fabricName(p),left:num(p.stock),kind:fabricKind(p)}));
     const fabs = (window.products || []).filter(isFab);
     const value = fabs.reduce((t, p) => t + num(p.stock) * num(p.sellPrice), 0);
     if ($('cr-fab-value')) {
       $('cr-fab-value').textContent = formatVND(value);
       const noPrice = fabs.some(p => num(p.stock) > 0 && !num(p.sellPrice));
-      const byType=kind=>r2(fabs.filter(p=>fabricKind(p)===kind).reduce((t,p)=>t+num(p.stock),0)); $('cr-fab-note').textContent=byType('trai').toLocaleString('vi-VN')+' trai '+String.fromCharCode(183)+' '+byType('gai').toLocaleString('vi-VN')+String.fromCodePoint(32,71,225,105) + (noPrice ? ' · có loại chưa có giá bán' : '');
+       const byType=kind=>r2(fabs.filter(p=>fabricKind(p)===kind).reduce((t,p)=>t+num(p.stock),0)); $('cr-fab-note').textContent=fabricTypes().map(t=>t.name+': '+byType(t.id).toLocaleString('vi-VN')).join(' · ')+(noPrice ? ' · có loại chưa có giá bán' : '');
     }
-    renderFabricHistory(); const key = JSON.stringify(list); if (key === last) return; last = key;
+     const types=fabricTypes(),kindSelect=$('vt-kind'),prevKind=kindSelect.value;
+     kindSelect.innerHTML=types.map(t=>`<option value="${E(t.id)}">${E(t.name)}</option>`).join('')||'<option value="">Chưa có loại vải</option>';
+     if(types.some(t=>t.id===prevKind))kindSelect.value=prevKind;
+     renderFabricHistory(); const key = JSON.stringify(list); if (key === last) return; last = key;
     const pick = $('vt-pick').value;
     $('vt-pick').innerHTML = list.map(f => `<option value="${E(f.id)}">${E(f.name)} (còn ${f.left})</option>`).join('') || '<option value="">Chưa có sản phẩm VẢI TỒN</option>';
     if (list.some(f => f.id === pick)) $('vt-pick').value = pick;
     $('vt-list').innerHTML = list.length ? list.map(f => `<article class="vt-stock-row"><div class="min-w-0"><b class="block text-sm text-slate-800">${E(f.name)}</b><small class="text-xs text-slate-500">Số lượng tồn hiện tại</small></div><strong class="vt-stock-qty">${f.left.toLocaleString('vi-VN')}</strong><button type="button" data-e="${E(f.id)}" aria-label="Điều chỉnh số lượng ${E(f.name)}" title="Điều chỉnh số lượng" class="vt-edit"><i class="fa-solid fa-sliders"></i></button><button type="button" data-d="${E(f.id)}" aria-label="Xóa ${E(f.name)}" title="Xóa vải tồn" class="vt-delete"><i class="fa-solid fa-trash"></i></button></article>`).join('') : '<p class="text-sm text-slate-500">Chưa có sản phẩm VẢI TỒN.</p>';
   };
-  $('vt-t0').onclick = () => tab(0); $('vt-t1').onclick = () => tab(1);
+   $('vt-add-type').onclick=()=>{const raw=window.prompt('Tên loại vải mới (ví dụ: Vải nhung):');if(!raw||!raw.trim())return;const label=raw.trim().replace(/\s+/g,' '),name=(/^vải\s/i.test(label)?label:'Vải '+label).toLocaleUpperCase('vi-VN');if(fabricTypes().some(t=>fabricNorm(t.name)===fabricNorm(name))){showToast('Loại vải này đã có.','error');return;}const kind='fabric-'+fabricNorm(name).replace(/\s+/g,'-'),created={id:'fabric-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),code:'',name,category:'VẢI TỒN',fabricStock:true,fabricTypeId:kind,fabricTypeName:name,importPrice:0,sellPrice:0,stock:0,minStock:0};window.products.push(created);saveData();renderProducts();window.renderFabrics();$('vt-kind').value=kind;form(null);showToast('Đã thêm loại '+name+' vào danh mục sản phẩm dùng chung.');};
+   $('vt-t0').onclick = () => tab(0); $('vt-t1').onclick = () => tab(1);
   $('vt-history-toggle').onclick=()=>{const box=$('vt-history'),open=box.classList.contains('hidden');box.classList.toggle('hidden',!open);$('vt-history-toggle').innerHTML=open?'<i class="fa-solid fa-eye-slash mr-1.5"></i>Ẩn lịch sử':'<i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Xem lịch sử';renderFabricHistory();};
   $('vt-cancel').onclick = () => form(null);
   $('vt-save').onclick = () => {
-    const kind=$('vt-kind').value, name=FABRIC_NAMES[kind]||FABRIC_NAMES.trai, raw=$('vt-qty').value, qty=Number(raw);
+     const kind=$('vt-kind').value, type=fabricTypes().find(t=>t.id===kind), name=type?type.name:'', raw=$('vt-qty').value, qty=Number(raw);
     if (!name || raw === '' || !(qty >= 0)) { showToast('Nhập số lượng hợp lệ.', 'error'); return; }
     const p = editing ? prod(editing) : null;
-    const same=!editing&&window.products.find(x=>isFab(x)&&fabricKind(x)===kind);
+     const same=!editing&&window.products.find(x=>isFab(x)&&fabricKind(x)===kind);
     if (p) {
       const oldStock = num(p.stock);
       if (oldStock !== r2(qty)) {
@@ -8726,7 +8686,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
       p.stock = r2(qty);
     }
     else if (same) { const oldStock=num(same.stock),newStock=r2(oldStock+qty); if(newStock!==oldStock)logStockAdjustments([{id:same.id,code:same.code,name:same.name,oldStock,newStock}],'Bổ sung vải tồn','fabric-stock'); same.stock=newStock; }
-    else { const created={id:Date.now(),code:'',name,category:name,importPrice:0,sellPrice:0,stock:r2(qty),minStock:0};window.products.push(created);if(created.stock)logStockAdjustments([{id:created.id,code:'',name:created.name,oldStock:0,newStock:created.stock}],'Thêm vải tồn','fabric-stock'); }
+     else { const created={id:'fabric-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),code:'',name,category:'VẢI TỒN',fabricStock:true,fabricTypeId:kind,fabricTypeName:name,importPrice:0,sellPrice:0,stock:r2(qty),minStock:0};window.products.push(created);if(created.stock)logStockAdjustments([{id:created.id,code:'',name:created.name,oldStock:0,newStock:created.stock}],'Thêm vải tồn','fabric-stock'); }
     saveData(); renderProducts(); form(null); window.renderFabrics(); showToast(same ? 'Đã cộng ' + qty + ' vào ' + same.name + ', tồn mới: ' + same.stock : 'Đã lưu vải.');
   };
   $('vt-list').onclick = e => {
@@ -8881,8 +8841,10 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     {id:'uiam',name:'Tiền Ủi A Minh',layers:'Số Lớp',groups:[{title:'Thường',rows:[['Số Size 0 → 12',1200,1],['Số Size 13 → 18',1600,1],['Số Size 0 → 12 lẻ',1200,0]]},{title:'Nút',rows:[['Số Size 0 → 12 Nút',1700,1],['Số Size 13 → 18 Nút',2100,1],['Số Size 0 → 12 Nút lẻ',1700,0]]}]},
     {id:'diep',name:'C Diệp',layers:'Số Lớp',groups:[{title:'Trai',rows:[['Số Size 0 → 7 trai',7000,1],['Số Size 8 → 18 trai',7500,1],['Số Size 0 → 7 lẻ trai',7000,0],['Số Size 8 → 18 lẻ trai',7500,0]]},{title:'Gái',rows:[['Số Size 0 → 7 gái',6600,1],['Số Size 8 → 18 gái',7100,1],['Số Size 0 → 7 lẻ gái',6600,0],['Số Size 8 → 18 lẻ gái',7100,0]]},{title:'Đùi / Lửng',rows:[['Số Size Đùi lớn',9600,1],['Số Size lửng, td',10100,1],['Số Size Đùi lớn lẻ',9600,0],['Số Size lửng, td lẻ',10100,0]]}]}
   ];
-  let current=CATS[0].id, values={}, rates={};
-  try{rates=JSON.parse(localStorage.getItem('wage_calculator_rates_v1')||'{}')||{};}catch(e){rates={};}
+  const readCloudRates=()=>{try{return JSON.parse(JSON.stringify(window.parent.payData?.meta?.wageCalculatorRates||{}));}catch(e){return {};}};
+  let current=CATS[0].id, values={}, rates=readCloudRates(), ratesDirty=false, ratesTimer=null;
+  function queueRatesSave(){ratesDirty=true;clearTimeout(ratesTimer);ratesTimer=setTimeout(async()=>{try{await window.parent.saveWageCalculatorRates(rates);ratesDirty=false;}catch(e){ratesDirty=false;if(window.showToast)window.showToast('Không lưu được đơn giá lên Firebase: '+(e.message||e),'error');}},500);}
+  try{window.parent.document.addEventListener('wages:data-changed',e=>{if(e.detail&&e.detail.collection==='meta'&&!ratesDirty){rates=readCloudRates();renderForm();}});}catch(e){}
   const cat=()=>CATS.find(x=>x.id===current)||CATS[0], state=()=>values[current]||(values[current]={qty:{},layers:{}});
   const rate=(c,k,base)=>Number.isFinite(Number(rates[c.id]?.[k]))?Number(rates[c.id][k]):base;
   const computed=c=>{const s=values[c.id]||{qty:{},layers:{}},groups=[];let total=0,details=[];
@@ -8908,7 +8870,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   window.refreshWageCalculatorWorkers=function(){const sel=$('wc-worker');if(!sel)return;const keep=sel.value,list=workers();sel.innerHTML='<option value="">-- Bắt buộc chọn thợ --</option>'+list.map(([id,w])=>`<option value="${esc(id)}">${esc(w.name)}</option>`).join('');if(list.some(([id])=>id===keep))sel.value=keep;else sel.value='';const chosen=list.find(([id])=>id===sel.value);if(document.activeElement!==workerSearch)workerSearch.value=chosen?chosen[1].name:'';renderWorkerOptions(workerSearch.value);renderRecent();};
   function renderRecent(){const sel=$('wc-worker');if(!sel)return;const id=sel.value,entry=workers().find(([k])=>k===id),worker=entry&&entry[1];$('wc-recent-worker').textContent=worker?'Khoản đã cộng cho '+worker.name:'Chọn thợ để xem khoản đã lưu.';const recent=Object.entries(worker&&worker.payments||{}).filter(([,p])=>p&&p.source==='wage-calculator').sort((a,b)=>(Number(b[1].createdAt)||0)-(Number(a[1].createdAt)||0)).slice(0,10);const total=Object.values(worker&&worker.payments||{}).filter(p=>p&&p.source==='wage-calculator').reduce((n,p)=>n+(Number(p.amount)||0),0);$('wc-recent-total').textContent=money(total);$('wc-recent').innerHTML=recent.length?recent.map(([,p])=>`<article class="wc-history-row"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><b class="text-sm text-slate-800">${esc(p.calculation&&p.calculation.categoryName||p.note||'Tính công')}</b><small class="block text-xs text-slate-500 mt-1">${new Date(Number(p.createdAt)||Date.now()).toLocaleDateString('vi-VN')} · ${(p.calculation&&p.calculation.lines||[]).length} dòng có công</small></div><strong class="text-sm text-emerald-700 whitespace-nowrap">${money(p.amount)}</strong></div></article>`).join(''):'<p class="text-sm text-slate-500 py-3">Chưa có khoản tính công đã lưu cho thợ này.</p>';}
   $('wc-categories').addEventListener('click',e=>{const b=e.target.closest('[data-wc-cat]');if(!b)return;current=b.dataset.wcCat;renderForm();});
-  $('wc-fields').addEventListener('input',e=>{const t=e.target,s=state(),c=cat();if(t.dataset.wcQty!==undefined)s.qty[t.dataset.wcQty]=t.value;else if(t.dataset.wcLayer!==undefined)s.layers[t.dataset.wcLayer]=t.value;else if(t.dataset.wcPrice!==undefined){const n=t.value===''?NaN:Number(t.value),k=t.dataset.wcPrice,[gi,ri]=k.split('_').map(Number),base=c.groups[gi].rows[ri][1];if(Number.isFinite(n)&&n>=0&&n!==base)(rates[c.id]||(rates[c.id]={}))[k]=n;else if(rates[c.id])delete rates[c.id][k];try{localStorage.setItem('wage_calculator_rates_v1',JSON.stringify(rates));}catch(err){};if(!Number.isFinite(n)||n<0)return;}updateTotal();});
+  $('wc-fields').addEventListener('input',e=>{const t=e.target,s=state(),c=cat();if(t.dataset.wcQty!==undefined)s.qty[t.dataset.wcQty]=t.value;else if(t.dataset.wcLayer!==undefined)s.layers[t.dataset.wcLayer]=t.value;else if(t.dataset.wcPrice!==undefined){const n=t.value===''?NaN:Number(t.value),k=t.dataset.wcPrice,[gi,ri]=k.split('_').map(Number),base=c.groups[gi].rows[ri][1];if(Number.isFinite(n)&&n>=0&&n!==base)(rates[c.id]||(rates[c.id]={}))[k]=n;else if(rates[c.id])delete rates[c.id][k];if(!Number.isFinite(n)||n<0)return;queueRatesSave();}updateTotal();});
   $('wc-fields').addEventListener('blur',e=>{const t=e.target;if(t.matches('[data-wc-price]')&&t.value===''){const [gi,ri]=t.dataset.wcPrice.split('_').map(Number);t.value=cat().groups[gi].rows[ri][1];}},true);
   workerSearch.addEventListener('focus',()=>{workerSearch.select();renderWorkerOptions('');openWorkerOptions(true);});
   workerSearch.addEventListener('input',()=>{$('wc-worker').value='';renderWorkerOptions(workerSearch.value);openWorkerOptions(true);renderRecent();});
@@ -8974,9 +8936,11 @@ html.dark .vt-stock-row,html.dark .vt-history-card{background:#151e1c;border-col
   const colLabels={products:'sản phẩm',customers:'khách hàng',historyData:'phiếu/đơn',categories:'danh mục',customerGroups:'nhóm khách'};
   const getState=()=>Object.fromEntries(collections.map(k=>[k,clone(window[k]||[])]));
   const keyOf=x=>x&&typeof x==='object'?String(x.id??''):String(x);
-  let baseline=getState(), log=[] , suppressAudit=false, reminderTimer=0, importState=null;
-  try{const v=JSON.parse(localStorage.getItem('app_action_log_v1')||'[]');if(Array.isArray(v))log=v.filter(x=>x&&Array.isArray(x.changes)).slice(-30);}catch(e){}
-  const persistLog=()=>{try{localStorage.setItem('app_action_log_v1',JSON.stringify(log.slice(-30)));}catch(e){log=log.slice(-10);try{localStorage.setItem('app_action_log_v1',JSON.stringify(log));}catch(_){}}};
+   let baseline=getState(), log=[] , suppressAudit=false, reminderTimer=0, importState=null, logReady=false;
+   try{const v=JSON.parse(localStorage.getItem('app_action_log_v1')||'[]');if(Array.isArray(v))log=v.filter(x=>x&&Array.isArray(x.changes)).slice(-30);}catch(e){}
+   const mergeLogs=(a,b)=>[...new Map([...(a||[]),...(b||[])].filter(x=>x&&x.id).map(x=>[String(x.id),x])).values()].sort((x,y)=>(Number(x.time)||0)-(Number(y.time)||0)).slice(-30);
+   const persistLog=()=>{log=log.slice(-30);if(!logReady||typeof window.saveOperationLog!=='function')return;Promise.resolve(window.saveOperationLog(log)).then(()=>{try{localStorage.removeItem('app_action_log_v1');}catch(e){}}).catch(e=>{if(window.showToast)window.showToast('Không đồng bộ được nhật ký thao tác: '+(e.message||e),'error');});};
+   document.addEventListener('app:operation-log',e=>{const incoming=Array.isArray(e.detail)?e.detail:Object.values(e.detail||{});log=mergeLogs(log,incoming);if(!logReady){logReady=true;persistLog();}renderLog();});
   function diffState(before,after){
     const changes=[];
     for(const c of collections){const a=before[c]||[],b=after[c]||[],am=new Map(),bm=new Map();a.forEach((x,i)=>am.set(keyOf(x),{x,i}));b.forEach((x,i)=>bm.set(keyOf(x),{x,i}));
@@ -9027,7 +8991,7 @@ html.dark .vt-stock-row,html.dark .vt-history-card{background:#151e1c;border-col
 
   function ensureActionTab(){
     const nav=document.querySelector('#sidebar nav'),ref=$('nav-export-history'),main=document.querySelector('main');if(nav&&ref&&!$('nav-action-log'))ref.insertAdjacentHTML('afterend','<button type="button" onclick="switchTab(\'action-log\')" id="nav-action-log" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400"><i class="fa-solid fa-clock-rotate-left w-5 text-center"></i><span>Nhật ký thao tác</span></button>');
-    if(main&&!$('tab-action-log'))main.insertAdjacentHTML('beforeend','<section id="tab-action-log" class="tab-content hidden space-y-4"><div class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><h2 class="text-lg font-bold text-slate-800">Nhật ký thao tác</h2><p class="mt-1 text-sm text-slate-500">Ghi nhận thay đổi sản phẩm, khách hàng, danh mục và đơn/phiếu. Tối đa 30 thao tác gần nhất trên thiết bị này; hoàn tác sẽ bị từ chối nếu dữ liệu đã đổi ở nơi khác.</p></div><div id="action-log-list" class="space-y-2"></div></section>');
+     if(main&&!$('tab-action-log'))main.insertAdjacentHTML('beforeend','<section id="tab-action-log" class="tab-content hidden space-y-4"><div class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><h2 class="text-lg font-bold text-slate-800">Nhật ký thao tác</h2><p class="mt-1 text-sm text-slate-500">Ghi nhận thay đổi sản phẩm, khách hàng, danh mục và đơn/phiếu. Tối đa 30 thao tác gần nhất được đồng bộ trên Firebase; hoàn tác sẽ bị từ chối nếu dữ liệu đã đổi ở nơi khác.</p></div><div id="action-log-list" class="space-y-2"></div></section>');
     if(typeof window.switchTab==='function'&&!window.switchTab.__actionLogWrapped){const old=window.switchTab;window.switchTab=function(id){old.apply(this,arguments);if(id==='action-log'){const t=$('page-title');if(t)t.textContent='Nhật ký thao tác';renderLog();}};window.switchTab.__actionLogWrapped=true;}
   }
   ensureActionTab();
@@ -9044,7 +9008,7 @@ html.dark .vt-stock-row,html.dark .vt-history-card{background:#151e1c;border-col
   const get=(r,k)=>{const keys=alias[k]||[k];for(const h of Object.keys(r)){if(keys.includes(norm(h)))return r[h];}return '';};
   function numberCell(v,label,integer){if(v===''||v==null)return 0;let n;if(typeof v==='number')n=v;else{let s=String(v).trim().replace(/[\s₫đ]/gi,'');if(/^-?\d{1,3}(?:[.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');else if(s.includes(',')&&!s.includes('.'))s=s.replace(',','.');n=Number(s);}if(!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER||(integer&&!Number.isInteger(n)))throw new Error(label+' phải là số '+(integer?'nguyên ':'')+'không âm');return n;}
   function validateRows(kind,raw){
-    if(raw.length>5000)throw new Error('File vượt g        iới hạn 5.000 dòng. Hãy chia nhỏ file.');
+    if(raw.length>5000)throw new Error('File vượt giới hạn 5.000 dòng. Hãy chia nhỏ file.');
     const rows=[],seen=new Set(),existing=kind==='products'?window.products:window.customers;
     for(let ix=0;ix<raw.length;ix++){const r=raw[ix],line=ix+2;if(!Object.values(r).some(v=>String(v??'').trim()))continue;const errors=[];let item;
       if(kind==='products'){
@@ -9069,7 +9033,7 @@ html.dark .vt-stock-row,html.dark .vt-history-card{background:#151e1c;border-col
   const OLD_BACKUP_KEY='app_last_backup_iso',REMIND_KEY='app_backup_reminder_days',REMIND_SHOWN='app_backup_reminder_shown';
   const checksum=async text=>{try{if(!window.crypto||!window.crypto.subtle)return null;const bytes=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return null;}};
   function validateBackup(d){const safeId=x=>/^[A-Za-z0-9_-]{1,128}$/.test(String(x??''));const unique=arr=>new Set(arr.map(x=>String(x.id))).size===arr.length;if(!d||typeof d!=='object'||!Array.isArray(d.products)||!Array.isArray(d.categories)||!Array.isArray(d.history))throw new Error('Thiếu danh sách sản phẩm, danh mục hoặc giao dịch.');if(d.products.some(p=>!p||!safeId(p.id)||typeof p.name!=='string'||typeof p.code!=='string'||!Number.isFinite(Number(p.stock))||Number(p.stock)<0||!Number.isFinite(Number(p.sellPrice??0))||Number(p.sellPrice??0)<0)||!unique(d.products))throw new Error('Sản phẩm có mã định danh trùng/sai hoặc giá trị tồn/giá không hợp lệ.');if(d.categories.some(c=>typeof c!=='string'||!c.trim()))throw new Error('Danh mục phải là danh sách tên không rỗng.');if(d.history.some(h=>!h||typeof h!=='object'||(h.id!=null&&!safeId(h.id))||(h.items!==undefined&&!Array.isArray(h.items))))throw new Error('Có giao dịch sai cấu trúc hoặc mã định danh không an toàn.');if(d.customers!==undefined&&(!Array.isArray(d.customers)||d.customers.some(c=>!c||!safeId(c.id)||typeof c.name!=='string')||!unique(d.customers)))throw new Error('Danh sách khách hàng sai cấu trúc hoặc có mã định danh trùng/sai.');if(d.customerGroups!==undefined&&(!Array.isArray(d.customerGroups)||d.customerGroups.some(g=>typeof g!=='string')))throw new Error('Danh sách nhóm khách sai cấu trúc.');if(d.taxConfig!==undefined&&d.taxConfig!==null&&(typeof d.taxConfig!=='object'||!Number.isFinite(Number(d.taxConfig.rate))||Number(d.taxConfig.rate)<0||Number(d.taxConfig.rate)>100))throw new Error('Cấu hình thuế sai cấu trúc.');}
-  async function runBackupHealth(){const result=$('backup-health-result');if(!result)return;result.textContent='Đang kiểm tra dữ liệu và dung lượng…';const checks=[];try{validateBackup({products:window.products||[],categories:window.categories||[],history:window.historyData||[],customers:window.customers||[],customerGroups:window.customerGroups||[],taxConfig:window.taxConfig||null});checks.push('Dữ liệu hiện tại: cấu trúc hợp lệ');}catch(e){checks.push('Dữ liệu hiện tại cần rà: '+e.message);}let bytes=0;try{for(const k of ['app_products','app_categories','app_history','app_customers','app_customer_groups','app_tax_cfg']){const v=localStorage.getItem(k)||'';bytes+=new Blob([v]).size;}checks.push('Cache cục bộ khoảng '+(bytes/1024).toFixed(0)+' KB');}catch(e){checks.push('Không đọc được cache localStorage: '+e.message);}if(navigator.storage&&navigator.storage.estimate){try{const q=await navigator.storage.estimate();checks.push('Dung lượng trình duyệt: '+Math.round((q.usage||0)/1048576)+'/'+Math.round((q.quota||0)/1048576)+' MB');}catch(e){checks.push('Trình duyệt không cung cấp ước tính dung lượng.');}}else checks.push('Trình duyệt không hỗ trợ ước tính dung lượng.');checks.push(window.cloudConnected?'Firebase: đang kết nối':'Firebase: đang offline/chưa xác nhận kết nối');const last=localStorage.getItem(OLD_BACKUP_KEY);if(last){const age=Math.floor((Date.now()-Date.parse(last))/86400000);checks.push(Number.isFinite(age)?'Lần tạo backup gần nhất: '+Math.max(0,age)+' ngày trước':'Có dấu mốc backup cũ nhưng chưa xác minh được ngày.');}else if(localStorage.getItem('app_last_backup'))checks.push('Có dấu mốc backup cũ nhưng chưa xác minh được ngày; hãy tạo backup mới để bật nhắc chính xác.');else checks.push('Chưa có dấu mốc tạo backup trên thiết bị này.');result.innerHTML=checks.map(x=>'<p class="mt-1">'+escHtml(x)+'</p>').join('');return checks;}
+  async function runBackupHealth(){const result=$('backup-health-result');if(!result)return;result.textContent='Đang kiểm tra dữ liệu và dung lượng…';const checks=[];try{validateBackup({products:window.products||[],categories:window.categories||[],history:window.historyData||[],customers:window.customers||[],customerGroups:window.customerGroups||[],taxConfig:window.taxConfig||null});checks.push('Dữ liệu hiện tại: cấu trúc hợp lệ');}catch(e){checks.push('Dữ liệu hiện tại cần rà: '+e.message);}let bytes=0;try{const snapshot={products:window.products||[],categories:window.categories||[],history:window.historyData||[],customers:window.customers||[],customerGroups:window.customerGroups||[],taxConfig:window.taxConfig||null};bytes=new Blob([JSON.stringify(snapshot)]).size;checks.push('Dữ liệu Firebase đang nạp khoảng '+(bytes/1024).toFixed(0)+' KB');}catch(e){checks.push('Không ước tính được dữ liệu đang nạp: '+e.message);}if(navigator.storage&&navigator.storage.estimate){try{const q=await navigator.storage.estimate();checks.push('Dung lượng trình duyệt: '+Math.round((q.usage||0)/1048576)+'/'+Math.round((q.quota||0)/1048576)+' MB');}catch(e){checks.push('Trình duyệt không cung cấp ước tính dung lượng.');}}else checks.push('Trình duyệt không hỗ trợ ước tính dung lượng.');checks.push(window.cloudConnected?'Firebase: đang kết nối':'Firebase: đang offline/chưa xác nhận kết nối');const last=localStorage.getItem(OLD_BACKUP_KEY);if(last){const age=Math.floor((Date.now()-Date.parse(last))/86400000);checks.push(Number.isFinite(age)?'Lần tạo backup gần nhất: '+Math.max(0,age)+' ngày trước':'Có dấu mốc backup cũ nhưng chưa xác minh được ngày.');}else if(localStorage.getItem('app_last_backup'))checks.push('Có dấu mốc backup cũ nhưng chưa xác minh được ngày; hãy tạo backup mới để bật nhắc chính xác.');else checks.push('Chưa có dấu mốc tạo backup trên thiết bị này.');result.innerHTML=checks.map(x=>'<p class="mt-1">'+escHtml(x)+'</p>').join('');return checks;}
   window.runBackupHealth=runBackupHealth;if($('backup-health-run'))$('backup-health-run').onclick=runBackupHealth;
   const oldOpen=window.openBackupModal;if(typeof oldOpen==='function')window.openBackupModal=function(){oldOpen.apply(this,arguments);const sel=$('backup-reminder-days');if(sel)sel.value=localStorage.getItem(REMIND_KEY)||'7';runBackupHealth();};
   window.exportBackup=async function(){try{const data={version:2,exportedAt:new Date().toISOString(),products:window.products||[],categories:window.categories||[],history:window.historyData||[],customers:window.customers||[],customerGroups:window.customerGroups||[],taxConfig:window.taxConfig||null};const content=JSON.stringify(data),hash=await checksum(content);const envelope={...data,...(hash?{integrity:{algorithm:'SHA-256',digest:hash}}:{integrity:{algorithm:'none',note:'WebCrypto không khả dụng'}})};const blob=new Blob([JSON.stringify(envelope,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='sao_luu_kho_'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);localStorage.setItem(OLD_BACKUP_KEY,new Date().toISOString());localStorage.setItem('app_last_backup',new Date().toLocaleString('vi-VN'));const oldRefresh=window.refreshBackupInfo;if(oldRefresh)oldRefresh();runBackupHealth();window.showToast(hash?'Đã tạo file backup có kiểm tra SHA-256.':'Đã tạo file backup; thiết bị không hỗ trợ SHA-256.');}catch(e){window.showToast('Không tạo được backup: '+(e.message||e),'error');}};
@@ -9079,5 +9043,32 @@ html.dark .vt-stock-row,html.dark .vt-history-card{background:#151e1c;border-col
   setTimeout(backupDue,8000);
 })();
 </script>
+<style id="oppo-find-x9-mobile">
+  html,body{width:100%;max-width:100%;min-width:320px;overscroll-behavior-x:none}
+  @media (max-width:767px){
+    body{overflow-x:hidden}
+    #main-scroll{min-width:0;width:100%;max-width:100vw;padding-left:.65rem;padding-right:.65rem;-webkit-overflow-scrolling:touch}
+    #main-scroll>section{min-width:0;max-width:100%;margin-inline:0}
+    #tab-customers>.grid{min-width:0}
+    #tab-customers>.grid>#customer-form-card{order:2}
+    #tab-customers>.grid>.lg\:order-1{order:1}
+    #tab-customers .overflow-x-auto{max-width:100%;overscroll-behavior-x:contain}
+    #pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.45rem!important}
+    #pos-product-grid>div{min-width:0;padding:.65rem!important}
+    #bottom-nav{padding-bottom:env(safe-area-inset-bottom);overflow-x:auto;grid-template-columns:repeat(5,minmax(3.6rem,1fr))}
+    #wages-frame,#toack-frame{width:100%;max-width:100%;height:calc(100dvh - 7.25rem)!important;min-height:30rem}
+    #vt-panel{padding:.8rem}
+    #vt-panel .vt-stock-row{min-width:0;grid-template-columns:minmax(0,1fr) auto auto auto;gap:.4rem}
+    :is(button,a,summary){touch-action:manipulation}
+    input,select,textarea{scroll-margin-block:5rem}
+    :is(#tab-customers,#tab-products,#tab-import,#tab-import-history,#tab-export-history) .rounded-xl{max-width:100%}
+    :is(#invoice-modal,#detail-modal,#product-modal,#backup-modal){padding-bottom:env(safe-area-inset-bottom)}
+  }
+  @media (max-width:380px){
+    #main-scroll{padding-left:.45rem;padding-right:.45rem}
+    #pos-product-grid>div{padding:.5rem!important}
+    #bottom-nav button{min-width:3.35rem;padding-left:.2rem;padding-right:.2rem}
+  }
+</style>
 </body>
 </html>
