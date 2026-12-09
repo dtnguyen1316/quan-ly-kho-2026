@@ -7610,12 +7610,12 @@ html.dark .pd-gain{color:#34d399}html.dark .pd-gain.neg{color:#fb7185}
         const cap = Math.max(minStockOf(p) * 3, 10), pct = out(p) ? 0 : Math.max(6, Math.min(100, Math.round(num(p.stock) / cap * 100)));
         return `
         <tr class="hover:bg-slate-50 pd-${st}">
-          <td class="px-4 py-2 text-center"><input type="checkbox" value="${esc(p.id)}" ${selectedProductIds.has(String(p.id)) ? 'checked' : ''} onchange="toggleSelectProduct('${esc(p.id)}', this.checked)" class="w-4 h-4 rounded cursor-pointer" aria-label="Chọn ${esc(p.name)}"></td>
-          <td class="px-4 py-2"><div class="pd-name">${esc(p.name)}</div></td>
-          <td class="px-4 py-2"><span class="pd-cat"><span class="pd-dot" style="background:${hue(p.category)}"></span>${esc(p.category || '—')}</span></td>
-          <td class="px-4 py-2 text-right pd-num pd-sell">${formatVND(p.sellPrice)}</td>
-          <td class="px-4 py-2"><div class="pd-stock pd-${st}"><b>${num(p.stock).toLocaleString('vi-VN')}</b><div class="pd-bar" role="img" aria-label="${lab}"><i style="width:${pct}%"></i></div><span class="pd-st">${lab}</span></div></td>
-          <td class="px-4 py-2 text-center"><div class="pd-act">
+          <td data-label="Chọn" class="px-4 py-2 text-center"><input type="checkbox" value="${esc(p.id)}" ${selectedProductIds.has(String(p.id)) ? 'checked' : ''} onchange="toggleSelectProduct('${esc(p.id)}', this.checked)" class="w-4 h-4 rounded cursor-pointer" aria-label="Chọn ${esc(p.name)}"></td>
+          <td data-label="Sản phẩm" class="px-4 py-2"><div class="pd-name">${esc(p.name)}</div></td>
+          <td data-label="Danh mục" class="px-4 py-2"><span class="pd-cat"><span class="pd-dot" style="background:${hue(p.category)}"></span>${esc(p.category || '—')}</span></td>
+          <td data-label="Giá bán" class="px-4 py-2 text-right pd-num pd-sell">${formatVND(p.sellPrice)}</td>
+          <td data-label="Tồn kho" class="px-4 py-2"><div class="pd-stock pd-${st}"><b>${num(p.stock).toLocaleString('vi-VN')}</b><div class="pd-bar" role="img" aria-label="${lab}"><i style="width:${pct}%"></i></div><span class="pd-st">${lab}</span></div></td>
+          <td data-label="Thao tác" class="px-4 py-2 text-center"><div class="pd-act">
             <button type="button" class="v" data-stock-history-id="${esc(p.id)}" title="Lịch sử tồn kho" aria-label="Lịch sử tồn kho ${esc(p.name)}"><i class="fa-solid fa-clock-rotate-left"></i></button>
             <button type="button" class="e" onclick="editProduct('${esc(p.id)}')" title="Sửa sản phẩm" aria-label="Sửa ${esc(p.name)}"><i class="fa-solid fa-pen-to-square"></i></button>
             <button type="button" class="d" onclick="deleteProduct('${esc(p.id)}')" title="Xóa sản phẩm" aria-label="Xóa ${esc(p.name)}"><i class="fa-solid fa-trash"></i></button></div></td>
@@ -9391,6 +9391,24 @@ const profitMarkup=profitHtml
   }
 })();
 </script>
+<style id="product-interface-refinement">
+/* Phân cấp thông tin và vùng thao tác cho màn hình làm việc. */
+#tab-export #cart-panel{border-color:var(--line);box-shadow:0 4px 18px rgba(14,45,34,.07)}
+#tab-export #cart-panel>div:first-child{background:var(--surface);border-radius:12px 12px 0 0}
+#tab-export #checkout-btn{min-height:48px;letter-spacing:.01em}
+#tab-products .pd-name,#customers-table-body .pd-name{line-height:1.4}
+#tab-products .pd-act button,#tab-export-history .pd-act button{min-width:36px;min-height:36px}
+#tab-products .pd-act button:focus-visible,#tab-export-history .pd-act button:focus-visible{outline:2px solid #047857;outline-offset:2px}
+#product-stock-history [role="dialog"]{overscroll-behavior:contain}
+@media(max-width:767px){
+ #tab-products table.rt td[data-label="Tồn kho"] .pd-stock{justify-content:flex-end;min-width:0;flex-wrap:wrap}
+ #tab-products table.rt td[data-label="Thao tác"] .pd-act{justify-content:flex-end;flex-wrap:wrap}
+ #tab-export #checkout-row{flex-wrap:wrap}
+ #tab-export #checkout-btn{min-width:0;flex:1 1 12rem}
+ #tab-export #preview-btn{min-height:44px}
+ #product-stock-history [role="dialog"]{max-height:calc(100dvh - 2rem)}
+}
+</style>
 </body>
 </html>
 
