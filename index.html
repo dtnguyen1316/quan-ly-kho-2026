@@ -2133,7 +2133,7 @@ document.getElementById('sub-list').innerHTML = `
     document.getElementById('tcb-'+x).classList.toggle('on', x===n);
   });
 }
-let periodMode = 'year', periodDay = toInputDate(Date.now()), periodMonth = periodDay.slice(0,7);
+let periodMode = 'day', periodDay = toInputDate(Date.now()), periodMonth = periodDay.slice(0,7);
 function setYear(y){ if(!Number.isInteger(y)||y<1||y>9999)return; year = y; periodDay = String(y).padStart(4,'0') + periodDay.slice(4); periodMonth = String(y).padStart(4,'0') + periodMonth.slice(4); render(); }
 function setPeriod(mode){ periodMode=mode; render(); }
 function setPeriodDate(value){ if(!value)return; periodDay=value; periodMonth=value.slice(0,7); year=Number(value.slice(0,4)); render(); }
@@ -8022,6 +8022,35 @@ html.dark .dbc-title,html.dark .dbc-name{color:var(--ink,#e5e7eb)}html.dark .dbc
 .dbt-card.dbc-grid>.dbc-row:not(.dbc-total){height:auto;min-height:76px;grid-template-rows:auto 28px;gap:5px;padding:8px;border-radius:11px}
 .dbt-card.dbc-grid .dbc-name{font-size:13px}.dbt-card.dbc-grid .dbc-amt,.dbt-card.dbc-grid .dbc-pct{font-size:12px}
 .dbt-card.dbc-grid .dbc-row .dbh{grid-column:1/-1;grid-row:3}
+/* Thẻ quản lý: số dư có nhãn riêng, nhóm thao tác nằm cùng một hàng. */
+.dbt-card.dbt-grid{gap:10px;padding:10px}
+.dbt-card.dbt-grid>.dbt-row,.dbt-card.dbt-grid>.dbt-row:has(.dbh){display:flex;flex-direction:column;align-items:stretch;gap:8px;height:auto;min-height:0;padding:12px;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.dbt-card.dbt-grid .dbt-name{white-space:normal;overflow-wrap:anywhere;margin:0;line-height:1.35}
+.dbt-balance{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:#f4f8f6;color:#5b6b64;font-size:12px}
+.dbt-card.dbt-grid .dbt-balance .dbt-bal{width:65%;height:32px;border-color:transparent;background:transparent;font-size:15px!important;line-height:1.2}
+.dbt-actions{display:flex;align-items:center;gap:6px;min-width:0}
+.dbt-card.dbt-grid .dbt-actions [data-act="payamt"]{flex:1;width:0;min-width:55px;height:36px;font-size:13px}
+.dbt-card.dbt-grid .dbt-actions :is(.dbt-pay,.dbt-add,.dbt-hist){flex:none;min-width:36px;width:36px;height:36px;font-size:13px}
+.dbt-card.dbt-grid .dbt-actions .dbt-pay{width:42px}
+.dbt-card.dbt-grid .dbt-actions .dbt-hist{border:1px solid var(--line)}
+html.dark .dbt-balance{background:rgba(255,255,255,.05);color:#b5c4bd}
+/* Mỗi khách chiếm một dòng; các ô tự xuống hàng khi màn hình hẹp. */
+.dbt-card.dbt-grid,.dbt-card.dbc-grid{grid-template-columns:minmax(0,1fr);gap:7px;padding:10px}
+.dbt-card.dbt-grid>.dbt-row,.dbt-card.dbt-grid>.dbt-row:has(.dbh){display:grid;grid-template-columns:minmax(150px,1fr) minmax(190px,240px) minmax(230px,320px);grid-template-rows:auto;align-items:center;gap:12px;min-height:68px;padding:10px 14px}
+.dbt-card.dbt-grid .dbt-name{grid-column:1;grid-row:auto}
+.dbt-card.dbt-grid .dbt-balance{grid-column:2;grid-row:auto}
+.dbt-card.dbt-grid .dbt-actions{grid-column:3;grid-row:auto}
+.dbt-card.dbt-grid .dbh{grid-column:1/-1;grid-row:auto}
+.dbt-card.dbc-grid>.dbc-row:not(.dbc-total){display:grid;grid-template-columns:1.2rem 2rem minmax(0,1fr) 4rem minmax(3rem,12rem) minmax(8rem,auto);grid-template-rows:auto;align-items:center;min-height:58px;padding:10px 14px}
+.dbt-card.dbc-grid>.dbc-row:not(.dbc-total)>button,.dbt-card.dbc-grid .dbc-rank,.dbt-card.dbc-grid .dbc-name,.dbt-card.dbc-grid .dbc-pct,.dbt-card.dbc-grid .dbc-bar,.dbt-card.dbc-grid .dbc-amt{grid-column:auto;grid-row:auto}
+.dbt-card.dbc-grid .dbc-pct{text-align:right}.dbt-card.dbc-grid .dbc-bar{display:block;height:6px}.dbt-card.dbc-grid .dbc-row .dbh{grid-column:1/-1;grid-row:auto}
+@media(max-width:760px){
+ .dbt-card.dbt-grid>.dbt-row,.dbt-card.dbt-grid>.dbt-row:has(.dbh){grid-template-columns:minmax(0,1fr) minmax(150px,1fr);gap:8px}
+ .dbt-card.dbt-grid .dbt-name{grid-column:1/-1}.dbt-card.dbt-grid .dbt-balance{grid-column:1}.dbt-card.dbt-grid .dbt-actions{grid-column:2}
+ .dbt-card.dbc-grid>.dbc-row:not(.dbc-total){grid-template-columns:1rem 1.3rem minmax(0,1fr) 3.5rem minmax(7rem,auto);gap:6px}
+ .dbt-card.dbc-grid .dbc-bar{display:none}
+}
+@media(max-width:480px){.dbt-card.dbt-grid>.dbt-row,.dbt-card.dbt-grid>.dbt-row:has(.dbh){grid-template-columns:minmax(0,1fr)}.dbt-card.dbt-grid .dbt-name,.dbt-card.dbt-grid .dbt-balance,.dbt-card.dbt-grid .dbt-actions{grid-column:1}.dbt-card.dbc-grid>.dbc-row:not(.dbc-total){grid-template-columns:1rem 1.2rem minmax(0,1fr) minmax(6.5rem,auto)}.dbt-card.dbc-grid .dbc-pct{display:none}}
 /* Tên khách hàng dùng cùng một màu ở các màn hình chính. */
 :is(#customers-table-body .pd-cust .pd-name,#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800,#export-history-table-body tr[data-id] > td:nth-child(2) .font-medium,#cr-detail .font-bold.text-slate-900,#cr-share > div > span:first-child,#cr-matrix tbody td:first-child,#customer-picker-list [role="option"] > span > span:first-child){color:#047857!important;font-weight:700}
 #customer-picker-input:not(:placeholder-shown){color:#047857;font-weight:700}
@@ -8193,7 +8222,7 @@ html.dark .app-segmented>button:not(.on),html.dark .app-segmented>.app-segment-i
 
   function persist() { if (typeof saveData === 'function') saveData(); window.renderDebt(); }
 
-  const PAGE = 20, pg = { manage: 1, compare: 1 }; let view = 'manage';
+  const PAGE = 10, pg = { manage: 1, compare: 1 }; let view = 'manage';
   const GROUP = { sale: 'sale', saleedit: 'sale', saledel: 'sale', pay: 'pay', open: 'adj', edit: 'adj', add: 'adj' };
   const GLABEL = { sale: 'Bán hàng', pay: 'Khách trả', adj: 'Điều chỉnh' };
   const hs = { f: 'all', more: new Set(), note: null };
@@ -8255,11 +8284,12 @@ html.dark .app-segmented>button:not(.on),html.dark .app-segmented>.app-segment-i
       const d = num(c.debt), id = esc(String(c.id)), isOpen = open.has(String(c.id));
       return `<div class="dbt-row" data-cid="${id}">
         <p class="dbt-name" title="${esc(c.name)}${c.group ? ' · ' + esc(c.group) : ''}">${esc(c.name)}${gtag(c)}</p>
-        <input data-act="edit" type="text" inputmode="numeric" value="${d.toLocaleString('vi-VN')}" onfocus="this.select()" aria-label="Còn lại" title="${d < 0 ? 'Khách trả dư' : 'Số còn lại'}" class="dbt-in dbt-bal ${d > 0 ? 'text-amber-600' : d < 0 ? 'text-emerald-600' : 'text-slate-800'}">
+        <label class="dbt-balance"><span>${d < 0 ? 'Khách trả dư' : 'Còn lại'}</span><input data-act="edit" type="text" inputmode="numeric" value="${d.toLocaleString('vi-VN')}" onfocus="this.select()" aria-label="Còn lại" title="${d < 0 ? 'Khách trả dư' : 'Số còn lại'}" class="dbt-in dbt-bal ${d > 0 ? 'text-amber-600' : d < 0 ? 'text-emerald-600' : 'text-slate-800'}"></label>
+        <div class="dbt-actions">
         <input data-act="payamt" type="text" inputmode="numeric" placeholder="Số tiền" aria-label="Số tiền" class="dbt-in">
-        ${window.isNoPaymentGroup(c.group) ? '<span></span>' : '<button type="button" data-act="pay" class="dbt-pay" title="Khách trả: trừ số còn lại">Trả</button>'}
+        <button type="button" data-act="pay" class="dbt-pay" title="Khách trả: trừ số còn lại">Trả</button>
         <button type="button" data-act="add" class="dbt-add" title="Cộng thêm tiền vào số còn lại" aria-label="Cộng thêm">+</button>
-        <button type="button" data-act="log" aria-label="Lịch sử" title="${isOpen ? 'Ẩn lịch sử' : 'Lịch sử'}" class="dbt-hist ${isOpen ? 'on' : ''}"><i class="fa-solid fa-receipt"></i></button>
+        <button type="button" data-act="log" aria-label="Lịch sử" title="${isOpen ? 'Ẩn lịch sử' : 'Lịch sử'}" class="dbt-hist ${isOpen ? 'on' : ''}"><i class="fa-solid fa-receipt"></i></button></div>
         ${isOpen ? logHtml(c) : ''}</div>`;
     }).join('');
   };
@@ -8310,7 +8340,6 @@ html.dark .app-segmented>button:not(.on),html.dark .app-segmented>.app-segment-i
     }
     if (b.dataset.act === 'log') { const k = String(c.id); open.has(k) ? open.delete(k) : open.add(k); window.renderDebt(); }
     if (b.dataset.act === 'pay') {
-      if (window.isNoPaymentGroup(c.group)) return;
       const v = digits(row.querySelector('[data-act="payamt"]').value);
       if (isNaN(v) || v <= 0) { showToast('Nhập số tiền khách trả.', 'error'); return; }
       post(c, 'pay', -v); persist(); showToast(c.name + ' trả ' + money(v) + '.');
