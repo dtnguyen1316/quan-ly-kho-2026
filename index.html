@@ -708,21 +708,22 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                         <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-2 items-center">
                             <div class="relative flex-1 min-w-[10rem]">
                                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="text" id="pos-search" oninput="renderPosProducts()" placeholder="Tìm sản phẩm cần bán..." class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 pl-10 pr-3 py-2.5">
+                                <input type="text" id="pos-search" oninput="renderPosProducts()" placeholder="Tìm sản phẩm cần bán..." role="combobox" aria-label="Tìm sản phẩm" aria-controls="pos-search-options" aria-expanded="false" autocomplete="off" class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 pl-10 pr-3 py-2.5">
+                                <div id="pos-search-options" role="listbox" hidden></div>
                             </div>
-                            <select id="pos-category-filter" onchange="renderPosProducts()" class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 sm:w-44 w-full py-2.5 px-2.5 bg-white"><option value="">Tất cả danh mục</option></select>
+                            <select id="pos-category-filter" onchange="renderPosProducts();window.renderPosSearchOptions&&window.renderPosSearchOptions()" class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 sm:w-44 w-full py-2.5 px-2.5 bg-white"><option value="">Tất cả danh mục</option></select>
                             <input type="file" id="order-excel-file-input" accept=".xlsx, .xls, .csv" onchange="handleOrderExcelSelect(event)" class="hidden">
                             <button type="button" onclick="document.getElementById('order-excel-file-input').click()" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm px-3.5 py-2.5 rounded-lg font-medium flex items-center gap-2 whitespace-nowrap"><i class="fa-solid fa-file-arrow-up text-emerald-600"></i> Nhập đơn từ Excel</button>
                             <button type="button" onclick="exportOrderTemplateExcel()" title="Tải file mẫu bán hàng" aria-label="Tải file mẫu bán hàng" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-2.5 rounded-lg flex items-center justify-center"><i class="fa-solid fa-file-excel"></i></button>
                         </div>
-                        <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 overflow-y-auto pr-1 content-start max-h-[55vh] lg:max-h-none lg:flex-1 lg:min-h-0"></div>
+                        <div id="pos-product-grid" hidden class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 overflow-y-auto pr-1 content-start max-h-[40vh]"></div>
+                        <div id="cart-items" class="flex-1 min-h-[120px] overflow-auto px-2"></div>
                     </div>
                     <div id="cart-panel" class="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col min-h-0 lg:h-full">
                         <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center shrink-0">
                             <h2 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cart-shopping text-blue-600"></i> Đơn hàng mới</h2>
                             <button onclick="clearCart()" class="text-sm text-rose-500 hover:underline">Xóa tất cả</button>
                         </div>
-                        <div id="cart-items" class="flex-1 min-h-[120px] max-h-[55vh] lg:max-h-none overflow-y-auto px-4 divide-y divide-slate-100"></div>
                         <div class="p-3 border-t border-slate-200 space-y-2 shrink-0 bg-slate-50 rounded-b-xl">
                             <div class="flex gap-2">
                                 <div class="relative flex-1 min-w-0" id="customer-picker">
@@ -4021,7 +4022,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
             if (!p || p.stock <= 0) return;
             const item = cart.find(i => String(i.id) === String(id));
             if (item) { if (item.qty + 1 > p.stock) { showToast('Vượt quá tồn kho.', 'error'); return; } item.qty++; }
-            else cart.push({ id: p.id, name: p.name, price: p.sellPrice, basePrice: Number(p.sellPrice) || 0, category: p.category, cost: Number(p.importPrice) || 0, qty: 1 });
+            else cart.push({ id: p.id, name: p.name, price: p.sellPrice, basePrice: Number(p.sellPrice) || 0, category: p.category, cost: Number(p.importPrice) || 0, qty: Math.min(10, Number(p.stock) || 0) });
             if (!item) tgApply(cart[cart.length - 1]);
             renderCart();
         }
@@ -4148,14 +4149,16 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
             container.innerHTML = cart.map(item => {
                 total += item.qty * item.price; 
                 qty += item.qty;
-                return `<div class="py-1.5 flex flex-wrap justify-between text-xs items-center gap-y-0.5">
-                    <div class="truncate pr-2 min-w-[8rem] flex-1"><p class="font-semibold truncate text-[13px] leading-tight">${esc(item.name)}</p>${cartPriceEditor(item)}</div>
-                    <div class="flex items-center gap-1 shrink-0 ml-auto">
+                return `<div class="pos-cart-line">
+                    <div class="pos-cart-product" title="${esc(item.name)}">${esc(item.name)}</div>
+                    <div class="pos-cart-controls">
                         <button onclick="updateCartQty('${item.id}', -1)" class="w-7 h-7 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 font-bold text-sm flex items-center justify-center transition-all">-</button>
                         <input type="number" min="1" value="${item.qty}" onfocus="this.select()" onchange="updateCartQtyDirect('${item.id}', this.value)" class="w-12 h-7 text-center font-bold text-xs border rounded-lg p-0 outline-none focus:ring-2 focus:ring-blue-500">
                         <button onclick="updateCartQty('${item.id}', 1)" class="w-7 h-7 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg font-bold text-sm flex items-center justify-center transition-all">+</button>
-                        <button onclick="removeFromCart('${item.id}')" title="Bỏ khỏi giỏ hàng" aria-label="Bỏ ${esc(item.name)} khỏi giỏ hàng" class="w-7 h-7 ml-0.5 bg-rose-50 hover:bg-rose-100 text-rose-500 rounded-lg text-xs flex items-center justify-center transition-all"><i class="fa-solid fa-trash-can"></i></button>
                     </div>
+                    <div class="pos-cart-unit">${cartPriceEditor(item)}</div>
+                    <div class="pos-line-total"><strong title="Thành tiền">${formatVND((Number(item.qty)||0)*(Number(item.price)||0))}</strong></div>
+                    <button onclick="removeFromCart('${item.id}')" title="Bỏ khỏi giỏ hàng" aria-label="Bỏ ${esc(item.name)} khỏi giỏ hàng" class="pos-cart-delete"><i class="fa-solid fa-trash-can"></i></button>
                 </div>`;
             }).join('');
             document.getElementById('cart-total-qty').innerText = qty;
@@ -8025,6 +8028,11 @@ html.dark .dbc-title,html.dark .dbc-name{color:var(--ink,#e5e7eb)}html.dark .dbc
 :is(#inv-customer,#oe-customer){color:#047857;font-weight:700}
 html.dark :is(#customers-table-body .pd-cust .pd-name,#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800,#export-history-table-body tr[data-id] > td:nth-child(2) .font-medium,#cr-detail .font-bold.text-slate-900,#cr-share > div > span:first-child,#cr-matrix tbody td:first-child,#customer-picker-list [role="option"] > span > span:first-child,#customer-picker-input:not(:placeholder-shown)){color:#6ee7b7!important}
 html.dark :is(#inv-customer,#oe-customer){color:#6ee7b7!important}
+/* Tên khách: màu riêng, lớn hơn nội dung cùng dòng; nhãn nhóm giữ kích thước của nhãn. */
+:is(#customers-table-body .pd-cust .pd-name,#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800,#export-history-table-body tr[data-id] > td:nth-child(2) .font-medium,#cr-detail .font-bold.text-slate-900,#cr-share > div > span:first-child,#cr-matrix tbody td:first-child,#customer-picker-list [role="option"] > span > span:first-child,#inv-customer,#oe-customer){color:#1d4ed8!important;font-size:1.2em!important;font-weight:700;line-height:1.3}
+#customer-picker-input:not(:placeholder-shown){color:#1d4ed8!important;font-size:1.2em!important;font-weight:700}
+:is(#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800) .cg-tag{font-size:12px}
+html.dark :is(#customers-table-body .pd-cust .pd-name,#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800,#export-history-table-body tr[data-id] > td:nth-child(2) .font-medium,#cr-detail .font-bold.text-slate-900,#cr-share > div > span:first-child,#cr-matrix tbody td:first-child,#customer-picker-list [role="option"] > span > span:first-child,#customer-picker-input:not(:placeholder-shown),#inv-customer,#oe-customer){color:#93c5fd!important}
 .app-segmented{display:flex;width:min(100%,420px);align-items:stretch;gap:0;padding:3px;border:1px solid #dbe4e1;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .app-segmented>button,.app-segmented>.app-segment-item{display:flex;flex:1;align-items:center;justify-content:center;gap:.45rem;min-height:40px;padding:.5rem .65rem;border:0!important;border-radius:8px!important;background:transparent;color:#64748b;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;cursor:pointer}
 .app-segmented>button.on,.app-segmented>.app-segment-item.on{background:#047857!important;color:#fff!important;box-shadow:0 1px 2px rgba(4,120,87,.18)}
@@ -9395,6 +9403,26 @@ const profitMarkup=profitHtml
 </script>
 <style id="product-interface-refinement">
 /* Phân cấp thông tin và vùng thao tác cho màn hình làm việc. */
+#pos-product-grid .pd-tile{min-height:94px;padding:.8rem;border-radius:12px;gap:.45rem;justify-content:center}
+#pos-product-grid[hidden]{display:none!important}
+#pos-search-options{position:absolute;z-index:80;top:calc(100% + 5px);left:0;right:0;max-height:min(320px,45vh);overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(14,45,34,.2);padding:4px}
+#pos-search-options[hidden]{display:none!important}
+#pos-search-options button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:9px;border-radius:7px;font-size:13px}
+#pos-search-options button:hover,#pos-search-options button:focus{background:rgba(4,120,87,.1)}
+#pos-search-options button:disabled{opacity:.55}
+#pos-product-grid .pd-tile .f{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem}
+#pos-product-grid .pd-tile h4{font-size:14px;line-height:1.3}
+#pos-product-grid .pd-tile .pr{font-size:14px}
+#cart-items{padding-top:.5rem;padding-bottom:.5rem}
+#cart-items{overflow-x:auto}
+#cart-items .pos-cart-line{display:grid;grid-template-columns:minmax(130px,1fr) auto auto max-content 34px;gap:.5rem;align-items:center;min-width:550px;margin-bottom:.4rem;padding:.55rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 1px 2px rgba(14,45,34,.04)}
+.pos-cart-product{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pos-cart-controls{display:flex;align-items:center;gap:.25rem}
+.pos-cart-unit{min-width:0}
+.pos-line-total{text-align:right;white-space:nowrap}
+.pos-cart-delete{width:34px;height:34px;border-radius:8px;color:#e11d48;background:#fff1f2}
+.pos-line-total strong{color:#047857;font-size:14px;font-variant-numeric:tabular-nums}
+html.dark .pos-line-total strong{color:#6ee7b7}
 #tab-export #cart-panel{border-color:var(--line);box-shadow:0 4px 18px rgba(14,45,34,.07)}
 #tab-export #cart-panel>div:first-child{background:var(--surface);border-radius:12px 12px 0 0}
 #tab-export #checkout-btn{min-height:48px;letter-spacing:.01em}
@@ -9411,6 +9439,25 @@ const profitMarkup=profitHtml
  #product-stock-history [role="dialog"]{max-height:calc(100dvh - 2rem)}
 }
 </style>
+<script>
+(function(){
+  const input=document.getElementById('pos-search'),box=document.getElementById('pos-search-options'),category=document.getElementById('pos-category-filter');
+  if(!input||!box)return;
+  const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+  function close(){box.hidden=true;input.setAttribute('aria-expanded','false')}
+  window.renderPosSearchOptions=function(){
+    const q=fold(input.value).trim(),cat=category.value;
+    const rows=(window.products||[]).filter(p=>(!cat||p.category===cat)&&(!q||fold([p.name,p.code].join(' ')).includes(q))).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'vi',{numeric:true,sensitivity:'base'}));
+    box.innerHTML=rows.length?rows.slice(0,100).map(p=>`<button type="button" role="option" data-pos-id="${esc(p.id)}" ${Number(p.stock)>0?'':'disabled'}><span><b>${esc(p.name)}</b><small class="block text-slate-500">${esc(p.code||'')} · Còn ${(Number(p.stock)||0).toLocaleString('vi-VN')}</small></span><strong class="text-emerald-700 whitespace-nowrap">${formatVND(p.sellPrice)}</strong></button>`).join(''):'<p class="p-3 text-sm text-slate-500">Không tìm thấy sản phẩm</p>';
+    box.hidden=false;input.setAttribute('aria-expanded','true');
+  };
+  input.addEventListener('focus',window.renderPosSearchOptions);
+  input.addEventListener('input',window.renderPosSearchOptions);
+  input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'){const first=box.querySelector('button:not(:disabled)');if(first){e.preventDefault();first.focus()}}else if(e.key==='Enter'&&!box.hidden){const first=box.querySelector('button:not(:disabled)');if(first){e.preventDefault();first.click()}}});
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-pos-id]');if(!b||b.disabled)return;addToCart(b.dataset.posId);input.value='';close();input.focus();close()});
+  document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&e.target!==input)close()});
+})();
+</script>
 </body>
 </html>
 
