@@ -795,6 +795,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
             <section id="tab-export-history" class="tab-content hidden space-y-6">
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-2">
                     <h2 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cart-shopping text-blue-600"></i> Lịch sử bán hàng</h2>
+                    <select id="export-history-group" aria-label="Lọc theo nhóm khách hàng" onchange="renderExportHistory()" class="max-w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none"><option value="">Tất cả nhóm khách hàng</option></select>
                     <input type="search" oninput="filterRows('export-history-table-body',this.value)" placeholder="Lọc theo mã, tên, sản phẩm..." class="w-56 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -2100,7 +2101,7 @@ const csv = rows => '\ufeff' + rows.map(r => r.map(x => `"${String(x).replace(/"
 
 /* --- Khung giao diện (cùng phong cách tab Tiền Công Thợ) --- */
 document.getElementById('sub-list').innerHTML = `
-  <div class="toolbar"><div class="yearbar"><button class="ghost" onclick="setYear(year-1)">‹</button><select id="yr" onchange="setYear(+this.value)"></select><button class="ghost" onclick="setYear(year+1)">›</button><label style="font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="od" checked onchange="setOD(this.checked)" style="width:auto"> Chỉ hiện dòng có dữ liệu</label></div></div>
+  <div class="toolbar"><div class="yearbar"><button class="ghost" onclick="setYear(year-1)">‹</button><select id="yr" onchange="setYear(+this.value)"></select><button class="ghost" onclick="setYear(year+1)">›</button><div id="tc-period" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button type="button" data-mode="day" onclick="setPeriod('day')">Ngày</button><button type="button" data-mode="week" onclick="setPeriod('week')">7 ngày</button><button type="button" data-mode="month" onclick="setPeriod('month')">Tháng</button><button type="button" data-mode="year" onclick="setPeriod('year')">Năm</button><input id="tc-period-day" type="date" aria-label="Chọn ngày" onchange="setPeriodDate(this.value)"><input id="tc-period-month" type="month" aria-label="Chọn tháng" onchange="setPeriodMonth(this.value)"></div><label style="font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="od" checked onchange="setOD(this.checked)" style="width:auto"> Chỉ hiện dòng có dữ liệu</label></div></div>
   <div class="summary">
     <div class="card"><small>Số nhân viên</small><b id="cnt">0</b></div>
     <div class="card"><small id="tl">Tổng tiền chưa thanh toán</small><b id="tot" style="color:var(--warn)">0 ₫</b></div>
@@ -2131,7 +2132,11 @@ document.getElementById('sub-list').innerHTML = `
     document.getElementById('tcb-'+x).classList.toggle('on', x===n);
   });
 }
-function setYear(y){ year = y; render(); }
+let periodMode = 'year', periodDay = toInputDate(Date.now()), periodMonth = periodDay.slice(0,7);
+function setYear(y){ if(!Number.isInteger(y)||y<1||y>9999)return; year = y; periodDay = String(y).padStart(4,'0') + periodDay.slice(4); periodMonth = String(y).padStart(4,'0') + periodMonth.slice(4); render(); }
+function setPeriod(mode){ periodMode=mode; render(); }
+function setPeriodDate(value){ if(!value)return; periodDay=value; periodMonth=value.slice(0,7); year=Number(value.slice(0,4)); render(); }
+function setPeriodMonth(value){ if(!value)return; periodMonth=value; year=Number(value.slice(0,4)); periodDay=value+'-01'; render(); }
 function setOD(v){ onlyData = v; render(); }
 function setQ(v){ searchQ = v; render(); }
 function quickPick(){
@@ -2139,9 +2144,10 @@ function quickPick(){
   const el = document.getElementById('amt-'+id);
   if(el){ el.scrollIntoView({block:'center',behavior:'smooth'}); el.focus(); }
 }
-const inYear = p => new Date(p.createdAt).getFullYear()===year;
-const perLabel = () => 'năm '+year;
-const defDate = () => year===new Date().getFullYear() ? toInputDate(Date.now()) : `${year}-01-01`;
+const inPeriod = t => { const n=Number(t); if(!Number.isFinite(n)||n<=0)return false; const value=toInputDate(n); if(periodMode==='week'){const end=new Date();end.setHours(0,0,0,0);const start=new Date(end);start.setDate(start.getDate()-6);const next=new Date(end);next.setDate(next.getDate()+1);return n>=start.getTime()&&n<next.getTime();} return periodMode==='day' ? value===periodDay : periodMode==='month' ? value.slice(0,7)===periodMonth : new Date(n).getFullYear()===year; };
+const inYear = p => inPeriod(p.createdAt);
+const perLabel = () => periodMode==='week' ? '7 ngày gần nhất' : periodMode==='day' ? 'ngày '+viDate(periodDay) : periodMode==='month' ? 'tháng '+periodMonth.slice(5)+'/'+periodMonth.slice(0,4) : 'năm '+year;
+const defDate = () => periodMode==='week' ? toInputDate(Date.now()) : periodMode==='day' ? periodDay : periodMode==='month' ? (toInputDate(Date.now()).slice(0,7)===periodMonth ? toInputDate(Date.now()) : periodMonth+'-01') : year===new Date().getFullYear() ? toInputDate(Date.now()) : `${year}-01-01`;
 
 /* --- Hành động (giữ nguyên logic Toa CK của 2.html) --- */
 function addEmp(){
@@ -2258,11 +2264,14 @@ function renderList(hist){
   hist.forEach(h => yrs.add(new Date(h.time).getFullYear()));
   document.getElementById('yr').innerHTML = [...yrs].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===year?'selected':''}>Năm ${y}</option>`).join('');
   document.getElementById('od').checked = onlyData;
+  document.querySelectorAll('#tc-period [data-mode]').forEach(b => b.classList.toggle('ghost', b.dataset.mode !== periodMode));
+  document.getElementById('tc-period-day').hidden = periodMode !== 'day'; document.getElementById('tc-period-day').value = periodDay;
+  document.getElementById('tc-period-month').hidden = periodMode !== 'month'; document.getElementById('tc-period-month').value = periodMonth;
   document.getElementById('tl').textContent = 'Tổng tiền chưa thanh toán ' + perNow;
-  document.getElementById('pl').textContent = 'Tổng đã thanh toán năm ' + year;
+  document.getElementById('pl').textContent = 'Tổng đã thanh toán ' + perNow;
   document.getElementById('cnt').textContent = rows.length;
   document.getElementById('tot').textContent = vnd(grand);
-  document.getElementById('paid').textContent = vnd(hist.filter(h => h.type==='paid' && new Date(h.time).getFullYear()===year).reduce((s,h)=>s+h.amount,0));
+  document.getElementById('paid').textContent = vnd(hist.filter(h => h.type==='paid' && inPeriod(h.time)).reduce((s,h)=>s+(Number(h.amount)||0),0));
 }
 
 /* --- Lịch sử: gộp "Thêm khoản" + "Đã thanh toán/Đã xóa" của cùng một khoản thành 1 dòng --- */
@@ -2294,7 +2303,7 @@ function delHist(keys){
   keys.split(',').forEach(k => store.set('history/'+k, null));
 }
 function renderHist(hist){
-  const groups = groupBy(hist);
+  const groups = groupBy(hist).map(g => ({...g, entries:g.entries.filter(e => inPeriod(e.end ? e.end.t : e.addT))})).filter(g => g.entries.length);
   document.getElementById('hist-n').textContent = '(' + groups.reduce((s,g)=>s+g.entries.length,0) + ')';
   document.getElementById('hist').innerHTML = groups.length ? groups.map(g => {
     const key = g.name, total = Math.max(1, Math.ceil(g.entries.length/PAGE));
@@ -6466,7 +6475,7 @@ html.dark .cg-tag.cg-none{background:rgba(255,255,255,.06);color:#94a3b8}
 
 
 <style id="up-css">
-.up-head,.up-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(5.5rem,auto) 7rem;gap:.75rem;align-items:center;padding:.6rem .9rem}
+.up-head,.up-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(5.5rem,auto) max-content;gap:.75rem;align-items:center;padding:.6rem .9rem}
 .up-head{font-size:11px;font-weight:600;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0}
 .up-row{border-top:1px solid #e2e8f0}
 .up-row:first-child{border-top:0}
@@ -6474,17 +6483,18 @@ html.dark .cg-tag.cg-none{background:rgba(255,255,255,.06);color:#94a3b8}
 .up-cust:hover{background:rgba(148,163,184,.08)}
 .up-sub{background:#f8fafc;border-top:1px solid #e2e8f0}
 .up-sub .up-row{padding-left:2.4rem}
-.up-btn{width:2rem;height:2rem;border-radius:.5rem;border:1px solid #cbd5e1;background:#fff;color:#64748b;font-size:13px}
+.up-btn{width:2rem;height:2rem;flex:none;border-radius:.5rem;border:1px solid #cbd5e1;background:#fff;color:#64748b;font-size:13px}
 .up-btn:hover{background:#f1f5f9;color:#0f172a}
 .up-btn.pay{color:#047857;border-color:#a7f3d0}
 .up-btn.pay:hover{background:#ecfdf5}
 .up-btn.del{color:#e11d48;border-color:#fecdd3}
 .up-btn.del:hover{background:#fff1f2;color:#be123c}
-.up-acts{display:flex;gap:.35rem;justify-content:flex-end}
+.up-acts{display:flex;gap:.35rem;justify-content:flex-end;align-items:center;flex-wrap:wrap;min-width:0}
 @media(max-width:640px){
   .up-head{display:none}
   .up-row{grid-template-columns:minmax(0,1fr) auto;row-gap:.35rem}
   .up-row .up-mid{grid-column:1/-1;order:3}
+  .up-row .up-acts{grid-column:1/-1;order:4;justify-content:flex-start}
   .up-sub .up-row{padding-left:1.2rem}
   .up-cust{grid-template-columns:1.2rem minmax(0,1fr) auto}
   .up-cust .up-n{display:none}
@@ -6560,7 +6570,7 @@ html.dark .up-head{color:#94a3b8}
     return '<div class="up-row" ' + a + '><div class="min-w-0"><div class="text-sm font-semibold text-slate-800 truncate">' + id + '</div><div class="text-xs text-slate-500">' + fmtDT(x.t) + tag + '</div></div>' +
       '<div class="up-mid min-w-0">' + mid + '</div>' +
       '<div class="text-right text-sm font-bold text-amber-600 whitespace-nowrap">' + money(x.total) + '</div>' +
-      '<div class="up-acts"><button type="button" class="up-btn" data-u="detail" ' + a + ' title="Xem chi tiết" aria-label="Xem chi tiết"><i class="fa-solid fa-eye"></i></button><button type="button" class="up-btn pay" data-u="pay-debt" ' + a + ' title="Thanh toán và trừ gối đầu" aria-label="Thanh toán và trừ gối đầu">Trừ gối đầu</button><button type="button" class="up-btn pay" data-u="pay" ' + a + ' title="Thanh toán không trừ gối đầu" aria-label="Thanh toán không trừ gối đầu">Không trừ</button><button type="button" class="up-btn del" data-u="hide" ' + a + ' title="Xóa khỏi danh sách" aria-label="Xóa khỏi danh sách"><i class="fa-solid fa-trash"></i></button></div></div>';
+      '<div class="up-acts"><button type="button" class="up-btn" data-u="detail" ' + a + ' title="Xem chi tiết" aria-label="Xem chi tiết"><i class="fa-solid fa-eye"></i></button><button type="button" class="up-btn pay" data-u="pay-debt" ' + a + ' title="Thanh toán và trừ gối đầu" aria-label="Thanh toán và trừ gối đầu"><i class="fa-solid fa-wallet" aria-hidden="true"></i></button><button type="button" class="up-btn pay" data-u="pay" ' + a + ' title="Thanh toán không trừ gối đầu" aria-label="Thanh toán không trừ gối đầu"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i></button><button type="button" class="up-btn del" data-u="hide" ' + a + ' title="Xóa khỏi danh sách" aria-label="Xóa khỏi danh sách"><i class="fa-solid fa-trash"></i></button></div></div>';
   }
 
   /* ---------- ô lọc ---------- */
@@ -7271,9 +7281,15 @@ html.dark .up-head{color:#94a3b8}
   window.renderExportHistory = function () {
     const tb = $('export-history-table-body'); if (!tb) return;
     bindTable('export-history-table-body'); ensureHeader('export');
-    const rows = window.historyData.filter(h => h.type === 'EXPORT' && inRange(h, 'export'));
+    const groupSelect = $('export-history-group'), chosen = groupSelect ? groupSelect.value : '';
+    const clients = window.customers || [];
+    const groupOf = h => { const c = clients.find(x => h.customerId != null && String(x.id) === String(h.customerId)) || clients.find(x => String(x.name || '').trim().toLocaleLowerCase('vi') === String(h.partner || '').trim().toLocaleLowerCase('vi')); return c ? String(c.group || '').trim() : ''; };
+    const groups = [...new Set(clients.map(c => String(c.group || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b,'vi'));
+    if (groupSelect) { groupSelect.innerHTML = '<option value="">Tất cả nhóm khách hàng</option><option value="__none__">Chưa phân nhóm / không tìm thấy khách</option>' + groups.map(g => `<option value="${E(g)}">${E(g)}</option>`).join(''); groupSelect.value = chosen === '__none__' || groups.includes(chosen) ? chosen : ''; }
+    const activeGroup = groupSelect ? groupSelect.value : '';
+    const rows = window.historyData.filter(h => h.type === 'EXPORT' && inRange(h, 'export') && (!activeGroup || (activeGroup === '__none__' ? !groupOf(h) : groupOf(h) === activeGroup)));
     tb.innerHTML = !rows.length
-      ? `<tr><td colspan="5" class="text-center py-8 text-slate-400">${hasRange('export') ? 'Không có đơn trong khoảng thời gian này' : 'Chưa có đơn bán nào'}</td></tr>`
+      ? `<tr><td colspan="5" class="text-center py-8 text-slate-400">${activeGroup ? 'Không có đơn phù hợp với nhóm và khoảng thời gian đã chọn' : hasRange('export') ? 'Không có đơn trong khoảng thời gian này' : 'Chưa có đơn bán nào'}</td></tr>`
       : grouped(rows, h => {
         const pr = calcOrderProfit(h);
         return `
@@ -7540,7 +7556,7 @@ html.dark .pd-gain{color:#34d399}html.dark .pd-gain.neg{color:#fb7185}
 .pd-bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
 .pd-st{font-size:12px;font-weight:600;color:var(--c);white-space:nowrap}
 .pd-act{display:inline-flex;gap:.4rem}
-.up-acts .up-btn.pay{width:auto;min-width:0;padding:0 .45rem;white-space:nowrap;font-size:11px}
+.up-acts .up-btn.pay{width:2rem;min-width:2rem;padding:0;font-size:13px}
 .pd-act button{width:32px;height:32px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
 .pd-act button.e:hover{color:var(--brand);border-color:var(--brand);background:rgba(4,120,87,.06)}
 .pd-act button.d:hover{color:#be123c;border-color:#fda4af;background:rgba(244,63,94,.07)}
@@ -7994,6 +8010,21 @@ html.dark .dbh-it{border-color:var(--line,#2a3835)}html.dark .dbh-mid .n{color:v
 @media(max-width:480px){.dbc-row{grid-template-columns:.9rem 1.1rem minmax(0,1fr) 2.8rem 6rem;gap:.3rem;padding:.35rem .55rem;font-size:12px;min-height:40px}.dbc-bar{display:none}.dbc-pct{font-size:11px}.dbc-amt{font-size:12px}.dbc-title{padding:.5rem .6rem}}
 html.dark .dbt-views,html.dark .dbt-pager button{background:var(--surface,#151e1c);border-color:var(--line,#2a3835);color:var(--ink,#e5e7eb)}
 html.dark .dbc-title,html.dark .dbc-name{color:var(--ink,#e5e7eb)}html.dark .dbc-row{border-color:var(--line,#2a3835)}html.dark .dbc-total{background:rgba(255,255,255,.04)}html.dark .dbt-card.dbt-grid>.dbt-row{background:var(--surface,#151e1c);border-color:var(--line,#2a3835)}
+/* Thẻ Tiền Gối Đầu: mỗi trang 20 khách, tăng khoảng trống để dễ đọc và thao tác. */
+.dbt-card.dbt-grid,.dbt-card.dbc-grid{gap:8px;padding:8px}
+.dbt-card.dbt-grid>.dbt-row,.dbt-card.dbt-grid>.dbt-row:has(.dbh){height:auto;min-height:76px;grid-template-rows:auto 34px;gap:5px 6px;padding:8px;border-radius:11px}
+.dbt-card.dbt-grid>.dbt-row:has(.dbh){grid-template-rows:auto 34px auto}
+.dbt-card.dbt-grid .dbt-name{font-size:13px;line-height:1.35}
+.dbt-card.dbt-grid .dbt-bal,.dbt-card.dbt-grid [data-act="payamt"],.dbt-card.dbt-grid .dbt-pay,.dbt-card.dbt-grid .dbt-add,.dbt-card.dbt-grid .dbt-hist{height:34px;font-size:12px}
+.dbt-card.dbc-grid>.dbc-row:not(.dbc-total){height:auto;min-height:76px;grid-template-rows:auto 28px;gap:5px;padding:8px;border-radius:11px}
+.dbt-card.dbc-grid .dbc-name{font-size:13px}.dbt-card.dbc-grid .dbc-amt,.dbt-card.dbc-grid .dbc-pct{font-size:12px}
+.dbt-card.dbc-grid .dbc-row .dbh{grid-column:1/-1;grid-row:3}
+/* Tên khách hàng dùng cùng một màu ở các màn hình chính. */
+:is(#customers-table-body .pd-cust .pd-name,#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800,#export-history-table-body tr[data-id] > td:nth-child(2) .font-medium,#cr-detail .font-bold.text-slate-900,#cr-share > div > span:first-child,#cr-matrix tbody td:first-child,#customer-picker-list [role="option"] > span > span:first-child){color:#047857!important;font-weight:700}
+#customer-picker-input:not(:placeholder-shown){color:#047857;font-weight:700}
+:is(#inv-customer,#oe-customer){color:#047857;font-weight:700}
+html.dark :is(#customers-table-body .pd-cust .pd-name,#debt-list .dbt-name,#debt-list .dbc-name,#tab-unpaid .up-mid .text-slate-800,#tab-unpaid .up-cust .text-slate-800,#export-history-table-body tr[data-id] > td:nth-child(2) .font-medium,#cr-detail .font-bold.text-slate-900,#cr-share > div > span:first-child,#cr-matrix tbody td:first-child,#customer-picker-list [role="option"] > span > span:first-child,#customer-picker-input:not(:placeholder-shown)){color:#6ee7b7!important}
+html.dark :is(#inv-customer,#oe-customer){color:#6ee7b7!important}
 .app-segmented{display:flex;width:min(100%,420px);align-items:stretch;gap:0;padding:3px;border:1px solid #dbe4e1;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .app-segmented>button,.app-segmented>.app-segment-item{display:flex;flex:1;align-items:center;justify-content:center;gap:.45rem;min-height:40px;padding:.5rem .65rem;border:0!important;border-radius:8px!important;background:transparent;color:#64748b;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;cursor:pointer}
 .app-segmented>button.on,.app-segmented>.app-segment-item.on{background:#047857!important;color:#fff!important;box-shadow:0 1px 2px rgba(4,120,87,.18)}
@@ -8152,7 +8183,7 @@ html.dark .app-segmented>button:not(.on),html.dark .app-segmented>.app-segment-i
 
   function persist() { if (typeof saveData === 'function') saveData(); window.renderDebt(); }
 
-  const PAGE = 10, pg = { manage: 1, compare: 1 }; let view = 'manage';
+  const PAGE = 20, pg = { manage: 1, compare: 1 }; let view = 'manage';
   const GROUP = { sale: 'sale', saleedit: 'sale', saledel: 'sale', pay: 'pay', open: 'adj', edit: 'adj', add: 'adj' };
   const GLABEL = { sale: 'Bán hàng', pay: 'Khách trả', adj: 'Điều chỉnh' };
   const hs = { f: 'all', more: new Set(), note: null };
@@ -8198,9 +8229,9 @@ html.dark .app-segmented>button:not(.on),html.dark .app-segmented>.app-segment-i
     const rows = all.filter(c => (!q || fold(c.name).includes(q)) && (!only || num(c.debt) !== 0))
       .sort((a, b) => num(b.debt) - num(a.debt) || String(a.name).localeCompare(String(b.name), 'vi'));
     const pages = Math.max(1, Math.ceil(rows.length / PAGE)); pg[view] = Math.min(Math.max(1, pg[view]), pages);
-    const off = 0;
-    const slice = rows;
-    $('debt-pager').innerHTML = '';
+    const off = (pg[view] - 1) * PAGE;
+    const slice = rows.slice(off, off + PAGE);
+    $('debt-pager').innerHTML = rows.length ? `<button type="button" data-act="page" data-d="-1" ${pg[view] <= 1 ? 'disabled' : ''}>‹ Trước</button><span>Trang ${pg[view]}/${pages} · ${off+1}–${Math.min(off+PAGE,rows.length)} / ${rows.length} khách</span><button type="button" data-act="page" data-d="1" ${pg[view] >= pages ? 'disabled' : ''}>Sau ›</button>` : '';
     if (!rows.length) { box.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">Không có khách hàng phù hợp.</p>'; return; }
     if (view === 'compare') {
       const tot = rows.reduce((s, c) => s + Math.max(0, num(c.debt)), 0), max = Math.max(1, ...rows.map(c => num(c.debt)));
