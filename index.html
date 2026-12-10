@@ -724,7 +724,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                             <h2 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cart-shopping text-blue-600"></i> Đơn hàng mới</h2>
                             <button onclick="clearCart()" class="text-sm text-rose-500 hover:underline">Xóa tất cả</button>
                         </div>
-                        <div class="p-3 border-t border-slate-200 space-y-2 shrink-0 bg-slate-50 rounded-b-xl">
+                        <div class="pos-checkout p-3 border-t border-slate-200 space-y-2 shrink-0 bg-slate-50 rounded-b-xl">
                             <div class="flex gap-2">
                                 <div class="relative flex-1 min-w-0" id="customer-picker">
                                     <select id="customer-name" class="hidden" aria-hidden="true" tabindex="-1"><option value="">Chọn khách hàng</option></select>
@@ -4337,6 +4337,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
 
             document.getElementById('invoice-modal').classList.remove('hidden');
             showToast(window.cloudConnected ? 'Thanh toán và đồng bộ thành công.' : 'Đã ghi đơn trên thiết bị; đang chờ kết nối để đồng bộ.');
+            return currentInvoiceOrder;
         }
 
         function renderInvoiceItems() {
@@ -5096,9 +5097,9 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
                 list.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">Không tìm thấy sản phẩm phù hợp</div>`;
             } else {
                 list.innerHTML = matches.map(p => `
-                    <div onclick="selectImportProduct('${p.id}')" class="p-3 hover:bg-emerald-50 cursor-pointer flex justify-between items-center">
-                        <div><p class="text-sm font-semibold text-slate-800">${esc(p.name)}</p><p class="text-xs text-slate-400">Mã: ${esc(p.code)} | Danh mục: ${esc(p.category)}</p></div>
-                        <span class="text-xs font-bold text-emerald-600">${formatVND(p.importPrice)}</span>
+                    <div onclick="selectImportProduct('${p.id}')" class="p-3 hover:bg-emerald-50 cursor-pointer flex justify-between items-center gap-3">
+                        <div class="min-w-0"><p class="text-sm font-semibold text-slate-800">${esc(p.name)}</p><p class="text-xs text-slate-400">Mã: ${esc(p.code)} | Danh mục: ${esc(p.category)}</p></div>
+                        <div class="shrink-0 text-right"><span class="block text-xs font-bold text-blue-700">Tồn: ${(Number(p.stock) || 0).toLocaleString('vi-VN')}</span><span class="block text-xs font-bold text-emerald-600">${formatVND(p.importPrice)}</span></div>
                     </div>
                 `).join('');
             }
@@ -5490,7 +5491,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
     setTimeout(() => { const i = $('customer-f-name'); if (i) i.focus(); }, 50);
   };
   const _processExport = processExport;
-  processExport = function () {
+  processExport = async function () {
     if (cart.length > 0) {
       if (window.commitCustomerPicker) window.commitCustomerPicker();
       const sEl = $('customer-name');
@@ -5500,7 +5501,6 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         return;
       }
     }
-    const before = window.historyData.length;
     const selEl = $('customer-name'), pend = window.getPendingCustomerName ? cleanNameStr(window.getPendingCustomerName()) : '';
     let created = null;
     if (pend && selEl && !selEl.value) {
@@ -5530,8 +5530,8 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         list().push(created); updateCustomerSelect(); selEl.value = created.id;
       }
     }
-    _processExport();
-    if (window.historyData.length > before) {
+    const completedOrder = await _processExport.apply(this, arguments);
+    if (completedOrder) {
       if (selEl) selEl.value = '';
       if (window.setPendingCustomerName) setPendingCustomerName('');
       if (window.syncCustomerPicker) syncCustomerPicker();
@@ -5542,6 +5542,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
       updateCustomerSelect(); if (selEl) selEl.value = '';
       if (window.syncCustomerPicker) syncCustomerPicker();
     }
+    return completedOrder;
   };
   const cleanNameStr = t => String(t || '').trim().replace(/\s+/g, ' ');
 
@@ -7324,14 +7325,14 @@ html.dark .up-head{color:#94a3b8}
     });
   }
   const _processExport = processExport;
-  processExport = function () {
-    const before = window.historyData.length;
-    _processExport.apply(this, arguments);
-    if (window.historyData.length > before) {
-      const order = currentInvoiceOrder || window.historyData[0], o = loadOpts();
+  processExport = async function () {
+    const order = await _processExport.apply(this, arguments);
+    if (order) {
+      const o = loadOpts();
       if (order && o.pdf) window.downloadPDF(order);
       if (order && o.xlsx) setTimeout(() => window.downloadExcel(order), 600);
     }
+    return order;
   };
 
   ensureModal(); initPostPay(); ensureHeader('import'); ensureHeader('export');
@@ -9453,6 +9454,7 @@ const profitMarkup=profitHtml
 .pos-line-total strong{color:#047857;font-size:14px;font-variant-numeric:tabular-nums}
 html.dark .pos-line-total strong{color:#6ee7b7}
 #tab-export #cart-panel{border-color:var(--line);box-shadow:0 4px 18px rgba(14,45,34,.07)}
+#tab-export #cart-panel>.pos-checkout{margin-top:auto}
 #tab-export #cart-panel>div:first-child{background:var(--surface);border-radius:12px 12px 0 0}
 #tab-export #checkout-btn{min-height:48px;letter-spacing:.01em}
 #tab-products .pd-name,#customers-table-body .pd-name{line-height:1.4}
