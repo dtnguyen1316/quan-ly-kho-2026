@@ -693,7 +693,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                     </div>
                     <aside class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4 lg:sticky lg:top-0">
                         <h2 class="font-bold text-slate-800 text-lg">Phiếu nhập</h2>
-                        <div><label class="block text-sm font-medium text-slate-600 mb-1">Nhà cung cấp</label><input type="text" id="import-supplier" placeholder="Tên nhà cung cấp..." class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 p-2.5"></div>
+                        <div style="position:relative"><label for="import-tailor-search" class="block text-sm font-medium text-slate-600 mb-1">Thợ May <span class="text-rose-600">*</span></label><input id="import-tailor-search" type="search" placeholder="Tìm và chọn thợ may..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="import-tailor-results" aria-expanded="false" class="w-full bg-white border border-slate-200 rounded-lg text-sm p-2.5"><div id="import-tailor-results" role="listbox" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:50;max-height:220px;overflow:auto;background:white;border:1px solid #d6e2dd;border-radius:10px;box-shadow:0 8px 20px #0002"></div><select id="import-supplier" aria-label="Thợ may đã chọn" tabindex="-1" hidden style="display:none"><option value="">— Chọn thợ may —</option></select></div>
                         <div><label class="block text-sm font-medium text-slate-600 mb-1">Ghi chú</label><input type="text" id="import-note" placeholder="Chi tiết..." class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 p-2.5"></div>
                         <div class="pt-4 border-t border-slate-200 flex items-baseline justify-between"><span class="text-sm text-slate-500">Tổng tiền</span><span id="import-total-display" class="text-2xl font-bold text-blue-600">0 ₫</span></div>
                         <button onclick="processImport()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2"><i class="fa-solid fa-check"></i> Xác nhận nhập kho</button>
@@ -1337,7 +1337,7 @@ function shell(c){
   <div class="tabs"><button id="bs-list" class="on" onclick="bhSub('list')">Danh sách khách</button><button id="bs-filter" onclick="bhSub('filter')">Lọc doanh thu</button></div>
   <div id="sub-list" class="tabpane on">${search}${add}<div style="height:12px"></div>${list}</div>
   <div id="sub-filter" class="tabpane"><div class="yearbar" id="pbar-${c}"></div><div id="insights-${c}"></div><div id="detail-${c}"></div></div>`;
-  if(isW) return `${summary}<div class="wage-controls"><div class="wage-control-top"><div class="yearbar" id="pbar-workers"></div><div class="wage-actions"><button class="ghost" id="annual-toggle" type="button" onclick="toggleAnnualTable()">Ẩn bảng 12 tháng</button><button class="ghost" onclick="exportCsv('workers')"><i class="fa-solid fa-download"></i> Xuất CSV</button></div></div><div class="wage-year-row">${yearbar}</div><div class="wage-input-row">${search}${add}</div></div><section class="card wage-annual" id="annual-card"><h2 id="annual-title">Bảng lương thợ cả năm ${year}</h2><div class="scroll" id="mtab-body"></div></section>${list}`;
+  if(isW) return `${summary}<div class="wage-controls"><div class="wage-control-top"><div class="yearbar" id="pbar-workers"></div><div class="wage-actions"><button class="ghost" id="annual-toggle" type="button" onclick="toggleAnnualTable()" aria-controls="annual-card" aria-expanded="false">Hiện bảng 12 tháng</button><button class="ghost" onclick="exportCsv('workers')"><i class="fa-solid fa-download"></i> Xuất CSV</button></div></div><div class="wage-year-row">${yearbar}</div><div class="wage-input-row">${search}${add}</div></div><section class="card wage-annual" id="annual-card" hidden><h2 id="annual-title">Bảng lương thợ cả năm ${year}</h2><div class="scroll" id="mtab-body"></div></section>${list}`;
   return yearbar + search + add + summary + list;
 }
 function toggleAnnualTable(){
@@ -1345,6 +1345,7 @@ function toggleAnnualTable(){
   if(!card||!button)return;
   card.hidden=!card.hidden;
   button.textContent=card.hidden?'Hiện bảng 12 tháng':'Ẩn bảng 12 tháng';
+  button.setAttribute('aria-expanded', String(!card.hidden));
 }
 function toggleWorkerAdd(){
   const panel=document.getElementById('worker-add-card'),button=document.getElementById('worker-add-toggle');
@@ -1672,7 +1673,7 @@ function renderColl(c, hist){
       const all = rows.filter(r=>grpOf(r.e)===g.id), list = shown.filter(r=>grpOf(r.e)===g.id);
       if((qs || onlyData) && !list.length && !(g.custom && !qs)) return '';
       const gt = all.reduce((s,r)=>s+r.t,0);
-      return `<section><div class="ghead"><h2>${g.icon} ${g.name} <small>(${list.length} nhân viên)</small>${g.custom?` <button class="ghost" style="padding:2px 8px;font-size:.75rem" onclick="delGroup('${g.id}')" title="Xóa nhóm"><i class="fa-solid fa-trash"></i> Xóa nhóm</button>`:''}</h2><b>${vnd(gt)}</b></div>
+      return `<section><div class="ghead" data-worker-group="${esc(g.id)}"><h2>${g.icon} ${g.name} <small>(${list.length} nhân viên)</small>${g.custom?` <button class="ghost" style="padding:2px 8px;font-size:.75rem" onclick="delGroup('${g.id}')" title="Xóa nhóm"><i class="fa-solid fa-trash"></i> Xóa nhóm</button>`:''}</h2><b>${vnd(gt)}</b></div>
         <div class="grid">${list.map(card).join('') || '<div class="empty card">Chưa có nhân viên trong mục này</div>'}</div></section>`;
     }).join('');
     box.innerHTML = secs || noMatch;
@@ -2062,7 +2063,7 @@ const ROOT = 'kho_hang/luong', C = 'employees';
 
 let data = {employees:{}, history:{}, workers:{}, meta:{}};
         const loaded = {employees:false, history:false};
-        let root = null, year = new Date().getFullYear(), editing = null, onlyData = true, searchQ = '', visible = [];
+        let root = null, year = new Date().getFullYear(), editing = null, onlyData = false, searchQ = '', visible = [];
 const pinned = new Set(), openCards = new Set(), payPages = new Map(), pages = new Map(), opened = new Set();
 const PAGE = 5;
 
@@ -2102,23 +2103,13 @@ const csv = rows => '\ufeff' + rows.map(r => r.map(x => `"${String(x).replace(/"
 
 /* --- Khung giao diện (cùng phong cách tab Tiền Công Thợ) --- */
 document.getElementById('sub-list').innerHTML = `
-  <div class="toolbar"><div class="yearbar"><button class="ghost" onclick="setYear(year-1)">‹</button><select id="yr" onchange="setYear(+this.value)"></select><button class="ghost" onclick="setYear(year+1)">›</button><div id="tc-period" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button type="button" data-mode="day" onclick="setPeriod('day')">Ngày</button><button type="button" data-mode="week" onclick="setPeriod('week')">7 ngày</button><button type="button" data-mode="month" onclick="setPeriod('month')">Tháng</button><button type="button" data-mode="year" onclick="setPeriod('year')">Năm</button><input id="tc-period-day" type="date" aria-label="Chọn ngày" onchange="setPeriodDate(this.value)"><input id="tc-period-month" type="month" aria-label="Chọn tháng" onchange="setPeriodMonth(this.value)"></div><label style="font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="od" checked onchange="setOD(this.checked)" style="width:auto"> Chỉ hiện dòng có dữ liệu</label></div></div>
+  <div class="toolbar"><div class="yearbar"><button class="ghost" onclick="setYear(year-1)">‹</button><select id="yr" onchange="setYear(+this.value)"></select><button class="ghost" onclick="setYear(year+1)">›</button><div id="tc-period" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button type="button" data-mode="day" onclick="setPeriod('day')">Ngày</button><button type="button" data-mode="week" onclick="setPeriod('week')">7 ngày</button><button type="button" data-mode="month" onclick="setPeriod('month')">Tháng</button><button type="button" data-mode="year" onclick="setPeriod('year')">Năm</button><input id="tc-period-day" type="date" aria-label="Chọn ngày" onchange="setPeriodDate(this.value)"><input id="tc-period-month" type="month" aria-label="Chọn tháng" onchange="setPeriodMonth(this.value)"></div><label style="font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="od" onchange="setOD(this.checked)" style="width:auto"> Chỉ hiện dòng có dữ liệu</label><details class="dd"><summary><i class="fa-solid fa-ellipsis"></i> Công cụ</summary><div class="menu"><button onclick="this.closest('details').open=false;document.getElementById('rf').click()"><i class="fa-solid fa-file-import"></i> Nhập từ file sao lưu .json</button><button onclick="this.closest('details').open=false;exportCsv()"><i class="fa-solid fa-file-csv"></i> Xuất CSV Toa CK</button></div></details></div></div>
   <div class="summary">
     <div class="card"><small>Số nhân viên</small><b id="cnt">0</b></div>
     <div class="card"><small id="tl">Tổng tiền chưa thanh toán</small><b id="tot" style="color:var(--warn)">0 ₫</b></div>
     <div class="card"><small id="pl">Tổng đã thanh toán</small><b id="paid" style="color:var(--ok)">0 ₫</b></div>
   </div>
   <div class="card q" style="margin-bottom:8px"><div class="row"><input id="q" type="search" placeholder="Tìm theo tên (không cần gõ dấu) · Enter để nhập tiền nhanh" oninput="setQ(this.value)" onkeydown="if(event.key==='Enter')quickPick()"></div></div>
-   <div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="ghost" id="emp-add-toggle" type="button" onclick="toggleEmpAdd()"><i class="fa-solid fa-user-plus"></i> Thêm nhân viên</button></div>
-   <div class="card" id="emp-add-card" hidden><div class="row">
-    <input id="new-emp" placeholder="Tên nhân viên mới" onkeydown="if(event.key==='Enter')addEmp()">
-    <button onclick="addEmp()"><i class="fa-solid fa-plus"></i> Thêm nhân viên</button>
-    <details class="dd"><summary><i class="fa-solid fa-ellipsis"></i> Công cụ</summary><div class="menu">
-      <button onclick="this.closest('details').open=false;document.getElementById('rf').click()"><i class="fa-solid fa-file-import"></i> Nhập từ file sao lưu .json (2.html)</button>
-      <button onclick="this.closest('details').open=false;seedFromWorkers()"><i class="fa-solid fa-rotate"></i> Lấy danh sách từ Tiền Công Thợ</button>
-      <button onclick="this.closest('details').open=false;exportCsv()"><i class="fa-solid fa-file-csv"></i> Xuất CSV Toa CK</button>
-    </div></details>
-  </div></div>
   <div id="list" class="grid" style="margin-top:14px"></div>`;
 
  function toggleEmpAdd(){
@@ -2151,6 +2142,20 @@ const perLabel = () => periodMode==='week' ? '7 ngày gần nhất' : periodMode
 const defDate = () => periodMode==='week' ? toInputDate(Date.now()) : periodMode==='day' ? periodDay : periodMode==='month' ? (toInputDate(Date.now()).slice(0,7)===periodMonth ? toInputDate(Date.now()) : periodMonth+'-01') : year===new Date().getFullYear() ? toInputDate(Date.now()) : `${year}-01-01`;
 
 /* --- Hành động (giữ nguyên logic Toa CK của 2.html) --- */
+// Liên kết hồ sơ cũ theo tên duy nhất; không thay thế hoặc gộp các khoản.
+let linkingEmployees=false;
+function workerView(){
+  const employees=data.employees||{}, workers=data.workers||{}, rows=Object.entries(employees).filter(([,e])=>e&&e.name).map(([id,e])=>({id,e:{...e}}));
+  const used=new Set(rows.map(r=>r.e.workerId).filter(id=>workers[id]));
+  const workerNames={}; Object.entries(workers).forEach(([id,w])=>{if(w&&w.name)(workerNames[fold(w.name)]??=[]).push(id)});
+  const employeeNames={}; rows.filter(r=>!r.e.workerId).forEach(r=>(employeeNames[fold(r.e.name)]??=[]).push(r.id));
+  const links=[];
+  rows.forEach(r=>{let wid=r.e.workerId;if(!wid){const key=fold(r.e.name), candidates=workerNames[key]||[];if(candidates.length===1&&employeeNames[key]?.length===1&&!used.has(candidates[0])){wid=candidates[0];used.add(wid);links.push([r.id,wid,r.e.name]);}}
+    if(wid&&workers[wid]){r.e.name=workers[wid].name;r.e.workerId=wid;}});
+  Object.entries(workers).forEach(([id,w])=>{if(w&&w.name&&!used.has(id)){let rowId=id;if(employees[rowId])rowId='worker_'+id;rows.push({id:rowId,e:{name:w.name,workerId:id,createdAt:w.createdAt||0},virtual:true});}});
+  if(loaded.employees&&loaded.workers&&root&&!linkingEmployees&&links.length){linkingEmployees=true;Promise.all(links.map(([id,wid,name])=>root.child('employees/'+id).transaction(e=>{if(!e||e.workerId||e.name!==name)return;return {...e,workerId:wid};},undefined,false))).catch(()=>setBanner('Không thể liên kết một số nhân viên; vui lòng kiểm tra kết nối.')).finally(()=>{linkingEmployees=false;});}
+  return rows;
+}
 function addEmp(){
   const el = document.getElementById('new-emp'), name = el.value.trim();
   if(!name) return el.focus();
@@ -2164,13 +2169,15 @@ function delEmp(id){
   store.set(`${C}/${id}`, null);
   toast(`Đã xóa nhân viên "${e.name}"`, () => { const u = {[`${C}/${id}`]: snap}; hk.forEach(k => u['history/'+k] = null); store.setMany(u); });
 }
-function addPay(id){
+async function addPay(id){
   const inp = document.getElementById('amt-'+id), dt = document.getElementById('dt-'+id), amount = parseMoney(inp.value);
   if(!amount) return inp.focus();
-  const e = data[C][id], ts = dt.value ? fromInputDate(dt.value) : Date.now(), pid = store.key();
-  store.set(`${C}/${id}/payments/${pid}`, {amount, createdAt: ts});
-  log('add', e.name, amount, Date.now(), pid);
-  inp.value = ''; dt.value = toInputDate(Date.now()); dpSync(dt);
+  const row=workerView().find(r=>r.id===id); if(!row) return toast('Không tìm thấy nhân viên.');
+  const e=row.e, ts = dt.value ? fromInputDate(dt.value) : Date.now(), pid = store.key();
+  const updates = {[`${C}/${id}/payments/${pid}`]: {amount, createdAt: ts}};
+  if(row.virtual){updates[`${C}/${id}/name`]=e.name; updates[`${C}/${id}/workerId`]=e.workerId; updates[`${C}/${id}/createdAt`]=Date.now();}
+  try { await store.setMany(updates); log('add', e.name, amount, Date.now(), pid); inp.value = ''; dt.value = toInputDate(Date.now()); dpSync(dt); }
+  catch(err) { toast('Không thể lưu khoản Toa CK.'); }
 }
 function markPaid(eid, pid){
   const e = data[C][eid], p = e.payments[pid];
@@ -2228,7 +2235,7 @@ function cardHtml(id, e){
       ${pays.length ? pays.slice(pgn*PAGE, pgn*PAGE+PAGE).map(([pid,p])=>payRow(id,pid,p)).join('') : `<div class="empty">Chưa có khoản nào trong ${perLabel()}</div>`}
       </div>
       ${tp>1 ? `<div class="pager"><button class="ghost" onclick="payPg('${id}',-1)" ${pgn<=0?'disabled':''}>‹ Trước</button><span>Trang ${pgn+1}/${tp}</span><button class="ghost" onclick="payPg('${id}',1)" ${pgn>=tp-1?'disabled':''}>Sau ›</button></div>` : ''}
-      <div style="margin-top:10px;text-align:right;display:flex;gap:8px;justify-content:flex-end"><button class="ghost" onclick="delEmp('${id}')">Xóa nhân viên</button></div>`;
+      `;
   return {total, html: `<div class="card">
       <div class="top">
         <div class="name" onclick="toggleCard('${id}')" title="Bấm để xem / ẩn các khoản"><h3><span class="chev">${open?'▾':'▸'}</span> 👤 ${esc(e.name)} <span class="cnt">(${pays.length} khoản · ${perLabel()})</span></h3></div>
@@ -2244,7 +2251,7 @@ function cardHtml(id, e){
 }
 let lastPer = null;
 function renderList(hist){
-  const rows = Object.entries(data[C]).filter(([,e])=>e && e.name).map(([id,e]) => { const ps = Object.values(e.payments||{}).filter(inYear); return {id, e, ps, t: ps.reduce((s,p)=>s+p.amount,0)}; });
+  const rows = workerView().map(({id,e}) => { const ps = Object.values(e.payments||{}).filter(inYear); return {id, e, ps, t: ps.reduce((s,p)=>s+p.amount,0)}; });
   rows.sort((a,b)=>(a.e.createdAt||0)-(b.e.createdAt||0));
   const grand = rows.reduce((s,r)=>s+r.t,0), qs = fold(searchQ);
   const shown = rows.filter(r => (!qs || fold(r.e.name).includes(qs)) && (qs || !onlyData || r.ps.length || pinned.has(r.id)));
@@ -3267,6 +3274,49 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
             await update(ref(database), updates);
             return { paymentId, historyId, workerName: worker.name, payment };
         };
+        window.changeWorkerGroup = async function(action, id, name) {
+            if (!window.cloudConnected) throw new Error('Mất kết nối Firebase.');
+            name = String(name || '').trim();
+            if (action !== 'delete' && (!name || name.length > 80)) throw new Error('Tên tổ phải có từ 1 đến 80 ký tự.');
+            const groupId = id || push(ref(database, 'kho_hang/luong/meta/groups')).key;
+            let reason = '';
+            const result = await runTransaction(ref(database, 'kho_hang/luong'), current => {
+                if (!current) { reason = 'Chưa có dữ liệu nhân sự.'; return; }
+                const groups = current.meta?.groups || {};
+                if (action !== 'add' && !groups[groupId]) { reason = 'Tổ không còn tồn tại.'; return; }
+                if (action !== 'delete' && (['CẮT ỦI', 'TIỀN XE', 'THỢ MAY'].concat(Object.entries(groups).filter(([key])=>key!==groupId).map(([,g])=>g?.name||'')).some(x=>x.trim().toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi')))) { reason = 'Tên tổ đã tồn tại.'; return; }
+                if (action === 'delete' && Object.values(current.workers || {}).some(w => w?.group === groupId)) { reason = 'Tổ còn thợ. Hãy chuyển thợ sang tổ khác trước khi xóa.'; return; }
+                current.meta = current.meta || {}; current.meta.groups = current.meta.groups || {};
+                if (action === 'delete') delete current.meta.groups[groupId];
+                else current.meta.groups[groupId] = {...(groups[groupId] || {}), name, icon: groups[groupId]?.icon || '📁', createdAt: groups[groupId]?.createdAt || Date.now()};
+                return current;
+            }, {applyLocally:false});
+            if (!result.committed) throw new Error(reason || 'Không thể cập nhật tổ.');
+            return groupId;
+        };
+        window.saveWorkerProfile = async function(id, profile) {
+            if (!window.cloudConnected) throw new Error('Mất kết nối Firebase. Vui lòng kết nối lại trước khi lưu.');
+            const name=String(profile.name||'').trim(),group=String(profile.group||''),phone=String(profile.phone||'').trim(),address=String(profile.address||'').trim(),note=String(profile.note||'').trim();
+            const allowed=['cut','xe','may',...Object.keys((window.payData && window.payData.meta && window.payData.meta.groups)||{})];
+            if(!name || name.length>120 || !allowed.includes(group) || phone.length>30 || address.length>300 || note.length>1000) throw new Error('Vui lòng kiểm tra thông tin thợ.');
+            const target=id ? ref(database,'kho_hang/luong/workers/'+id) : push(ref(database,'kho_hang/luong/workers'));
+            const result=await runTransaction(target, current => {
+                if(id && !current) return;
+                return {...(current||{}), name, group, phone, address, note, ...(!current?{createdAt:Date.now()}:{})};
+            },{applyLocally:false});
+            if(!result.committed) throw new Error('Thợ không còn tồn tại; vui lòng tải lại danh sách.');
+            return target.key;
+        };
+        window.deleteWorkerProfile = async function(id) {
+            if (!window.cloudConnected) throw new Error('Mất kết nối Firebase. Vui lòng kết nối lại trước khi xóa.');
+            let hasWages=false;
+            const result=await runTransaction(ref(database,'kho_hang/luong/workers/'+id), current => {
+                if(!current) return;
+                if(current.payments && Object.keys(current.payments).length){hasWages=true;return;}
+                return null;
+            },{applyLocally:false});
+            if(!result.committed) throw new Error(hasWages?'Thợ còn khoản lương; không thể xóa để tránh mất dữ liệu.':'Thợ không còn tồn tại.');
+        };
         setupRealtimeSync();
         /* dữ liệu Tiền Công Thợ / Toa CK, dùng cho số liệu hôm nay trên menu */
         window.saveWageCalculatorRates = async rates => {
@@ -3395,6 +3445,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
                 'customers': 'Quản lý Khách hàng',
                 'customer-revenue': 'Tổng quan',
                 'wages': 'Tiền thợ',
+                'workers-manager': 'Quản lý thợ',
                 'wage-calc': 'Tính tiền công thợ',
                 'toack': 'Toa CK',
                 'debt': 'Tiền Gối Đầu',
@@ -3415,6 +3466,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
             if (tabId === 'customers') renderCustomers();
             if (tabId === 'customer-revenue') renderCustomerRevenue();
             if (tabId === 'wages') loadWages();
+            if (tabId === 'workers-manager' && window.renderWorkerManager) window.renderWorkerManager();
             if (tabId === 'wage-calc' && window.refreshWageCalculatorWorkers) window.refreshWageCalculatorWorkers();
             if (tabId === 'toack') loadToaCk();
             if (tabId === 'debt' && window.renderDebt) window.renderDebt();
@@ -5147,6 +5199,9 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         function clearImportList() { importCart = []; renderImportItems(); }
 
         function processImport() {
+            const tailorId = document.getElementById('import-supplier').value;
+            const tailor = window.payData?.workers?.[tailorId];
+            if (!tailor || tailor.group !== 'may' || !tailor.name) { showToast('Vui lòng chọn thợ may trong danh sách.', 'error'); document.getElementById('import-tailor-search').focus(); return; }
             if (importCart.length === 0) { showToast('Phiếu nhập trống.', 'error'); return; }
             if (importCart.some(i => !Number.isInteger(Number(i.qty)) || Number(i.qty) <= 0 || !Number.isFinite(Number(i.importPrice)) || Number(i.importPrice) < 0)) { showToast('Số lượng phải là số nguyên dương và giá nhập không được âm.', 'error'); return; }
             const missing = importCart.filter(i => !window.products.find(prod => String(prod.id) === String(i.id)));
@@ -5168,7 +5223,8 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
                 timestamp: Date.now(),
                 date: new Date().toLocaleString('vi-VN'),
                 type: 'IMPORT',
-                partner: document.getElementById('import-supplier').value.trim() || 'Nhà cung cấp',
+                partner: tailor.name,
+                workerId: tailorId,
                 items: lines,
                 total: total
             });
@@ -5630,7 +5686,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
     const all = list().slice().sort((a,b) => (Number(stats[b.id]?.yearTotal)||0) - (Number(stats[a.id]?.yearTotal)||0) || byName(a,b));
     const rows = all.filter(c => (!gsel || (gsel === '__none' ? !c.group : c.group === gsel)) && (!q || [c.name, c.phone, c.address, c.code, c.note, c.group].some(v => String(v || '').toLowerCase().includes(q))));
     $('customer-count-badge').innerText = (q || gsel) ? `${rows.length}/${all.length} khách` : `${all.length} khách`;
-    const CUST_PER = 10, pages = Math.max(1, Math.ceil(rows.length / CUST_PER));
+    const CUST_PER = 15, pages = Math.max(1, Math.ceil(rows.length / CUST_PER));
     let page = Number(window.__custPage) || 1; if (page > pages) page = pages; if (page < 1) page = 1; window.__custPage = page;
     const pageRows = rows.slice((page - 1) * CUST_PER, page * CUST_PER);
     tbody.innerHTML = rows.length === 0
@@ -5640,10 +5696,10 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;white-
         const w = String(c.name || '?').trim().split(/\s+/), ini = (w[w.length - 1][0] || '?').toUpperCase();
         let h = 0; for (const ch of String(c.name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
         const col = ['#047857', '#2563eb', '#9333ea', '#db2777', '#ea580c', '#65a30d', '#0891b2', '#a16207'][h % 8];
-        const sub = [c.code, c.phone, c.address].filter(Boolean).map(esc).join('<span class="pd-sep"></span>');
+        const sub = [c.phone, c.address].filter(Boolean).map(esc).join('<span class="pd-sep"></span>');
         return `<tr class="hover:bg-slate-50" ${c.note ? `title="${esc(c.note)}"` : ''}>
           <td data-label="STT" class="px-4 py-2 text-center pd-num font-semibold text-slate-500">${(page - 1) * CUST_PER + idx + 1}</td>
-          <td data-label="Khách hàng" class="px-4 py-2"><div class="pd-cust"><span class="pd-av" style="background:${col}1f;color:${col}">${esc(ini)}</span><div class="min-w-0"><div class="pd-name truncate">${esc(c.name)}</div>${sub ? `<div class="pd-code truncate">${sub}</div>` : ''}<div class="mt-0.5">${c.group ? `<span class="cg-tag" title="Nhóm khách hàng">${esc(c.group)}</span>` : '<span class="cg-tag cg-none">Chưa phân nhóm</span>'}</div></div></div></td>
+          <td data-label="Khách hàng" class="px-4 py-2"><div class="pd-cust"><span class="pd-av" style="background:${col}1f;color:${col}">${esc(ini)}</span><div class="min-w-0"><div class="flex flex-wrap items-center gap-x-2 gap-y-1"><div class="pd-name">${esc(c.name)}</div>${c.group ? `<span class="cg-tag" title="Nhóm khách hàng">${esc(c.group)}</span>` : '<span class="cg-tag cg-none">Chưa phân nhóm</span>'}</div>${sub ? `<div class="pd-code truncate">${sub}</div>` : ''}</div></div></td>
           <td data-label="Số đơn" class="px-4 py-2 text-center pd-num ${s.n ? 'font-semibold text-slate-800' : 'text-slate-300'}">${s.n || '—'}</td>
           <td data-label="Tổng mua ${new Date().getFullYear()}" class="px-4 py-2 text-right pd-num font-semibold ${s.yearTotal ? 'text-slate-800' : 'text-slate-300'}">${formatVND(s.yearTotal)}</td>
           <td data-label="Gối đầu" class="px-4 py-2 text-right pd-num font-semibold ${Number(c.debt) > 0 ? 'text-amber-600' : Number(c.debt) < 0 ? 'text-emerald-600' : 'text-slate-500'}">${formatVND(Number(c.debt)||0)}</td>
@@ -6402,7 +6458,7 @@ html.dark .cg-tag.cg-none{background:rgba(255,255,255,.06);color:#94a3b8}
   const promptAdd = cb => promptPick({ title: 'Thêm nhóm khách hàng', newOnly: true, onPick: cb });
 
   /* ---------- Cửa sổ quản lý nhóm ---------- */
-  let editing = null;
+  let editing = null, expandedGroup = null;
   function renderManager() {
     const body = $('cg-mgr-body'); if (!body) return;
     const c = counts(), gs = all();
@@ -6410,7 +6466,9 @@ html.dark .cg-tag.cg-none{background:rgba(255,255,255,.06);color:#94a3b8}
     const rows = gs.length ? '<div class="divide-y divide-slate-100">' + gs.map(g => {
       const n = c.m[g] || 0;
       if (editing === g) return '<div class="flex items-center gap-2 py-2"><input data-cg="rename-in" value="' + E(g) + '" maxlength="40" class="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500"><button type="button" data-cg="rename-ok" data-g="' + E(g) + '" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-medium">Lưu</button><button type="button" data-cg="rename-no" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-600">Hủy</button></div>';
-      return '<div class="flex items-center gap-2 py-2"><span class="flex-1 min-w-0 truncate text-sm font-medium text-slate-800" title="' + E(g) + '">' + E(g) + '</span><span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">' + n + ' khách</span><button type="button" data-cg="rename" data-g="' + E(g) + '" title="Đổi tên nhóm" aria-label="Đổi tên nhóm" class="' + btn + 'hover:text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" data-cg="del" data-g="' + E(g) + '" title="Xóa nhóm" aria-label="Xóa nhóm" class="' + btn + 'hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></div>';
+      const customers=(window.customers||[]).filter(customer=>norm(customer.group)===g).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'vi'));
+      const members=expandedGroup===g?'<div class="pb-3 pl-3 space-y-1"><button type="button" data-cg="customer-add" data-g="'+E(g)+'" class="text-sm font-semibold text-emerald-700 py-2">+ Thêm khách vào nhóm</button>'+(customers.length?customers.map(customer=>'<div class="flex items-center gap-2 border-t border-slate-100 py-2"><span class="flex-1 min-w-0 text-sm text-blue-700 font-semibold">'+E(customer.name)+'</span><button type="button" data-cg="customer-edit" data-id="'+E(customer.id)+'" data-g="'+E(g)+'" title="Sửa khách hàng" aria-label="Sửa '+E(customer.name)+'" class="'+btn+'hover:text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" data-cg="customer-delete" data-id="'+E(customer.id)+'" title="Xóa khách hàng" aria-label="Xóa '+E(customer.name)+'" class="'+btn+'hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></div>').join(''):'<p class="text-xs text-slate-500 py-2">Nhóm chưa có khách hàng.</p>')+'</div>':'';
+      return '<div><div class="flex items-center gap-2 py-2"><button type="button" data-cg="customers" data-g="'+E(g)+'" aria-expanded="'+(expandedGroup===g)+'" class="flex-1 min-w-0 text-left truncate text-sm font-medium text-slate-800" title="Xem khách trong nhóm">'+(expandedGroup===g?'▾ ':'▸ ')+E(g)+'</button><button type="button" data-cg="customers" data-g="'+E(g)+'" aria-label="Xem khách nhóm '+E(g)+'" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">' + n + ' khách</button><button type="button" data-cg="rename" data-g="' + E(g) + '" title="Đổi tên nhóm" aria-label="Đổi tên nhóm" class="' + btn + 'hover:text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" data-cg="del" data-g="' + E(g) + '" title="Xóa nhóm" aria-label="Xóa nhóm" class="' + btn + 'hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></div>'+members+'</div>';
     }).join('') + '</div>' : '<p class="text-sm text-slate-400 py-4 text-center">Chưa có nhóm nào. Hãy thêm nhóm đầu tiên.</p>';
     const assign = (c.none && gs.length) ? '<div class="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-2"><p class="text-xs text-amber-800"><b>' + c.none + '</b> khách chưa có nhóm. Gán nhanh tất cả vào một nhóm:</p><div class="flex gap-2"><select id="cg-assign-sel" class="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white">' + gs.map(g => '<option value="' + E(g) + '">' + E(g) + '</option>').join('') + '</select><button type="button" data-cg="assign" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-medium whitespace-nowrap">Gán tất cả</button></div></div>'
       : (c.none ? '<p class="text-xs text-amber-700">' + c.none + ' khách chưa có nhóm. Hãy tạo nhóm rồi gán cho họ.</p>' : '');
@@ -6418,7 +6476,7 @@ html.dark .cg-tag.cg-none{background:rgba(255,255,255,.06);color:#94a3b8}
     if (editing) { const i = body.querySelector('[data-cg="rename-in"]'); if (i) { i.focus(); i.select(); } }
   }
   function openManager() {
-    editing = null;
+    editing = null; expandedGroup = null;
     const o = overlay('cg-manager-modal',
       '<div class="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4" role="dialog" aria-modal="true">' +
       '<div class="flex items-start justify-between gap-3"><div><h3 class="font-bold text-slate-800">Quản lý nhóm khách hàng</h3><p class="text-xs text-slate-500 mt-0.5">Thêm, đổi tên hoặc xóa nhóm. Chỉ xóa được nhóm không còn khách.</p></div><button type="button" data-cg="close" aria-label="Đóng" class="w-8 h-8 shrink-0 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button></div>' +
@@ -6432,6 +6490,10 @@ html.dark .cg-tag.cg-none{background:rgba(255,255,255,.06);color:#94a3b8}
       const b = ev.target.closest('[data-cg]'); if (!b) return; const a = b.dataset.cg, g = b.dataset.g;
       if (a === 'close') close();
       else if (a === 'add') doAdd();
+      else if (a === 'customers') { expandedGroup = expandedGroup === g ? null : g; renderManager(); }
+      else if (a === 'customer-add') { close(); window.__custGroup=g; window.__custPage=1; window.resetCustomerForm(); window.renderCustomers(); $('customer-form').scrollIntoView({behavior:'smooth',block:'center'}); $('customer-f-name').focus(); }
+      else if (a === 'customer-edit') { const id=b.dataset.id; close(); window.__custGroup=g; window.__custPage=1; window.renderCustomers(); window.editCustomer(id); }
+      else if (a === 'customer-delete') { const id=b.dataset.id; close(); window.deleteCustomer(id); }
       else if (a === 'rename') { editing = g; renderManager(); }
       else if (a === 'rename-no') { editing = null; renderManager(); }
       else if (a === 'rename-ok') doRename(g);
@@ -7273,7 +7335,7 @@ html.dark .up-head{color:#94a3b8}
         return `
           <tr ${a} class="${adj ? 'hover:bg-amber-50/50' : 'hover:bg-slate-50'} cursor-pointer">
             <td class="px-4 py-2">${idCell(h)}</td>
-            <td class="px-4 py-2">${adj ? `<span class="pd-tag">Điều chỉnh tồn</span> <span class="text-xs text-slate-500">${E(h.partner)}</span>` : `<span class="font-medium">${E(h.partner) || '—'}</span>`}</td>
+            <td class="px-4 py-2">${adj ? `<span class="pd-tag">Điều chỉnh tồn</span> <span class="text-xs text-slate-500">${E(h.partner)}</span>` : `<span class="import-partner-name">${E(h.partner) || '—'}</span>`}</td>
             <td class="px-4 py-2">${sumCell(h)}</td>
             <td class="px-4 py-2 text-right pd-num">${adj ? '<span class="text-slate-300">—</span>' : `<div class="pd-sell">${money(h.total)}</div>`}</td>
             <td class="px-4 py-2 text-center">${actions(h)}</td>
@@ -7348,6 +7410,20 @@ html.dark .up-head{color:#94a3b8}
   const n = v => Number(v) || 0;
   let ord = null, rows = [];
 
+  function setupOrderCustomerSearch(){
+    const input=$('oe-customer-search'), select=$('oe-customer'), box=$('oe-customer-results');
+    const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim();
+    let matches=[], active=-1;
+    function close(){box.style.display='none';input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;}
+    function paint(){const query=fold(input.value);matches=(window.customers||[]).filter(c=>c&&c.name&&fold([c.name,c.group,c.phone].join(' ')).includes(query)).sort((a,b)=>a.name.localeCompare(b.name,'vi'));box.replaceChildren();active=-1;
+      if(!matches.length){const empty=document.createElement('div');empty.style.cssText='padding:12px;color:#64748b;font-size:14px';empty.textContent='Không tìm thấy khách hàng';box.appendChild(empty);}
+      matches.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.id='oe-customer-option-'+i;b.setAttribute('role','option');b.style.cssText='display:block;width:100%;text-align:left;padding:10px 12px;background:white;color:#1748c7;font-weight:700;border-bottom:1px solid #edf2ef';b.textContent=c.name+' · '+(c.group||'Chưa phân nhóm')+(c.phone?' · '+c.phone:'');b.addEventListener('click',()=>choose(c));box.appendChild(b);});
+      box.style.display='block';input.setAttribute('aria-expanded','true');}
+    function choose(c){select.value=String(c.id);input.value=c.name;select.dispatchEvent(new Event('change',{bubbles:true}));$('oe-cust-warn').classList.add('hidden');close();}
+    input.addEventListener('input',()=>{select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));paint();});input.addEventListener('focus',paint);
+    input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(box.style.display==='none')paint();if(!matches.length)return;active=(active+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length;const buttons=box.querySelectorAll('[role=option]');buttons.forEach((b,i)=>{b.style.background=i===active?'#e4f8ee':'white';b.setAttribute('aria-selected',String(i===active));});input.setAttribute('aria-activedescendant',buttons[active].id);buttons[active].scrollIntoView({block:'nearest'});}else if(e.key==='Enter'&&box.style.display!=='none'&&matches.length){e.preventDefault();choose(matches[active<0?0:active]);}});
+    document.addEventListener('pointerdown',e=>{if(e.target!==input&&!box.contains(e.target))close();});
+  }
   function ensure() {
     if ($('order-edit-modal')) return;
     document.body.insertAdjacentHTML('beforeend', `
@@ -7357,9 +7433,11 @@ html.dark .up-head{color:#94a3b8}
           <h3 id="oe-title" class="font-bold text-slate-800"></h3>
           <button type="button" onclick="closeOrderEdit()" aria-label="Đóng" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Khách hàng <span class="text-rose-500">*</span></label>
-          <select id="oe-customer" class="w-full bg-white border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 p-2.5"></select>
+        <div style="position:relative">
+          <label for="oe-customer-search" class="block text-xs font-semibold text-slate-600 mb-1">Khách hàng <span class="text-rose-500">*</span></label>
+          <input id="oe-customer-search" type="search" placeholder="Tìm và chọn khách hàng..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="oe-customer-results" aria-expanded="false" class="w-full bg-white border border-slate-200 rounded-lg text-sm p-2.5">
+          <div id="oe-customer-results" role="listbox" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:70;max-height:220px;overflow:auto;background:white;border:1px solid #d6e2dd;border-radius:10px;box-shadow:0 8px 20px #0002"></div>
+          <select id="oe-customer" aria-label="Khách hàng đã chọn" tabindex="-1" hidden style="display:none"></select>
           <p id="oe-cust-warn" class="hidden text-[11px] text-amber-600 mt-1"></p>
         </div>
         <div>
@@ -7384,6 +7462,7 @@ html.dark .up-head{color:#94a3b8}
         </div>
       </div>
     </div>`);
+    setupOrderCustomerSearch();
     $('oe-rows').addEventListener('change', e => {
       const r = e.target.closest('[data-r]'); if (!r) return;
       const row = rows[+r.dataset.r]; if (!row) return;
@@ -7478,6 +7557,9 @@ html.dark .up-head{color:#94a3b8}
     let cur = h.customerId && cs.find(c => c.id === h.customerId);
     if (!cur) cur = cs.find(c => c.name.trim().toLowerCase() === String(h.partner || '').trim().toLowerCase());
     $('oe-customer').innerHTML = '<option value="">— Chọn khách hàng —</option>' + cs.map(c => `<option value="${esc(c.id)}" ${cur && cur.id === c.id ? 'selected' : ''}>${esc(c.name)} · Nhóm: ${esc(c.group || 'Chưa phân nhóm')}${c.phone ? ' · ' + esc(c.phone) : ''}</option>`).join('');
+    $('oe-customer-search').value = cur ? cur.name : '';
+    $('oe-customer-results').style.display = 'none';
+    $('oe-customer-search').setAttribute('aria-expanded','false');
     const w = $('oe-cust-warn');
     w.classList.toggle('hidden', !!cur);
     if (!cur) w.textContent = 'Khách hiện tại "' + (h.partner || '') + '" chưa có trong danh sách khách hàng. Hãy chọn một khách hàng để lưu.';
@@ -9433,6 +9515,8 @@ const profitMarkup=profitHtml
 </script>
 <style id="product-interface-refinement">
 /* Phân cấp thông tin và vùng thao tác cho màn hình làm việc. */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,select{font-weight:700!important}
+input::placeholder,textarea::placeholder{font-weight:400!important}
 #pos-product-grid .pd-tile{min-height:94px;padding:.8rem;border-radius:12px;gap:.45rem;justify-content:center}
 #pos-product-grid[hidden]{display:none!important}
 #pos-search-options{position:absolute;z-index:80;top:calc(100% + 5px);left:0;right:0;max-height:min(320px,45vh);overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(14,45,34,.2);padding:4px}
@@ -9487,6 +9571,182 @@ html.dark .pos-line-total strong{color:#6ee7b7}
   input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'){const first=box.querySelector('button:not(:disabled)');if(first){e.preventDefault();first.focus()}}else if(e.key==='Enter'&&!box.hidden){const first=box.querySelector('button:not(:disabled)');if(first){e.preventDefault();first.click()}}});
   box.addEventListener('click',e=>{const b=e.target.closest('[data-pos-id]');if(!b||b.disabled)return;addToCart(b.dataset.posId);input.value='';close();input.focus();close()});
   document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&e.target!==input)close()});
+})();
+</script>
+<script>
+(function(){
+  function boldFrameInputs(frame){
+    try{const doc=frame.contentDocument;if(!doc||!doc.head||doc.getElementById('bold-entered-values'))return;const style=doc.createElement('style');style.id='bold-entered-values';style.textContent='input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,select{font-weight:700!important}input::placeholder,textarea::placeholder{font-weight:400!important}';doc.head.appendChild(style);}catch(e){console.warn('Không thể định dạng nội dung khung nhúng',e);}
+  }
+  document.addEventListener('load',e=>{if(e.target&&e.target.tagName==='IFRAME')boldFrameInputs(e.target)},true);
+  document.querySelectorAll('iframe').forEach(boldFrameInputs);
+})();
+</script>
+<script>
+(function(){
+  const nav=document.getElementById('nav-wages'), main=document.querySelector('main'); if(!nav||!main)return;
+  nav.insertAdjacentHTML('beforebegin',`<button type="button" id="nav-workers-manager" onclick="switchTab('workers-manager')" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-slate-400"><i class="fa-solid fa-users-gear w-5 text-center"></i><span>Quản lý thợ</span></button>`);
+  const section=document.createElement('section'); section.id='tab-workers-manager'; section.className='tab-content hidden space-y-4';
+  section.innerHTML=`<div class="wm-layout"><div class="wm-panel"><div class="wm-header"><h2>Thợ <span id="wm-count" class="wm-count"></span></h2><div class="wm-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="wm-search" type="search" placeholder="Tìm tên, số điện thoại..." aria-label="Tìm thợ"></div></div><div id="wm-filters" class="wm-filters" aria-label="Lọc theo tổ"></div><div class="wm-table-wrap"><table class="wm-table"><thead><tr><th>STT</th><th>Thợ</th><th>Tổ</th><th>Toa CK</th><th>Tiền thợ</th><th>Số điện thoại</th><th>Thao tác</th></tr></thead><tbody id="wm-list"></tbody></table></div></div><form id="wm-form" class="wm-form"><h2 id="wm-title"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Thêm thợ</h2><label>Tên thợ <span>*</span><input id="wm-name" required maxlength="120" placeholder="Nhập tên thợ"></label><label>Tổ <span>*</span><select id="wm-group" required></select></label><label>Số điện thoại<input id="wm-phone" type="tel" maxlength="30" placeholder="Nhập số điện thoại"></label><div class="wm-form-actions"><button id="wm-save" type="submit">Thêm thợ</button><button id="wm-cancel" type="button" hidden>Hủy</button></div><p id="wm-status" role="status"></p></form></div>`;
+  section.insertAdjacentHTML('afterbegin',`<style>
+  .wm-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,320px);gap:20px;align-items:start}.wm-panel,.wm-form{background:var(--card,#fff);border:1px solid #d8e3df;border-radius:16px;box-shadow:0 2px 4px #10251e0a;overflow:hidden}.wm-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px;border-bottom:1px solid #e1eae6;background:#f7faf8}.wm-header h2,.wm-form h2{font-size:20px;font-weight:700;color:#172825;margin:0}.wm-count{display:inline-block;background:#d4f8e7;color:#006b4f;border-radius:999px;font-size:13px;padding:5px 11px;margin-left:6px}.wm-search{display:flex;align-items:center;gap:10px;background:white;border:1px solid #d6e2dd;border-radius:12px;padding:0 12px;color:#657872}.wm-search input{border:0;outline:0;background:transparent;min-width:190px;padding:11px 0}.wm-filters{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px;border-bottom:1px solid #e1eae6}.wm-filter{border:1px solid #d7e2dd;border-radius:999px;background:#fff;padding:7px 14px;font-weight:600;color:#53665f}.wm-filter[aria-pressed=true]{background:#007a57;color:white;border-color:#007a57}.wm-table-wrap{overflow-x:auto}.wm-table{width:100%;border-collapse:collapse;text-align:left}.wm-table th{background:#edf3f0;color:#61726c;font-size:13px;padding:13px 16px;white-space:nowrap}.wm-table td{padding:14px 16px;border-top:1px solid #e5ece8;color:#35463f}.wm-table th:first-child,.wm-table td:first-child{text-align:center;width:65px}.wm-person{display:flex;align-items:center;gap:12px;min-width:150px}.wm-avatar{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#e1f3eb;color:#007a57;font-weight:700;flex:none}.wm-name{font-weight:700;color:#1748c7;font-size:16px}.wm-badge{display:inline-block;color:#007d58;background:#e4f8ee;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}.wm-actions{display:flex;gap:7px}.wm-action{width:36px;height:36px;border:1px solid #d8e2de;border-radius:10px;background:#fff;color:#52655e}.wm-action.delete{color:#d43242}.wm-form{padding:22px}.wm-form h2{padding-bottom:18px;border-bottom:1px solid #e1eae6;margin-bottom:18px}.wm-form h2 i{color:#00815c;margin-right:7px}.wm-form label{display:block;font-size:14px;font-weight:600;color:#50625c;margin-bottom:14px}.wm-form label span{color:#e23b51}.wm-form input,.wm-form select{display:block;width:100%;margin-top:6px;border:1px solid #d6e2dd;border-radius:10px;background:#fff;padding:11px;color:#24352f}.wm-form-actions{display:flex;gap:8px}.wm-form-actions button{border-radius:10px;padding:11px 16px;font-weight:700}.wm-form-actions button[type=submit]{background:#007a57;color:white;flex:1}.wm-form-actions button[type=button]{border:1px solid #d6e2dd}.wm-form #wm-status{font-size:12px;color:#697b74;margin-top:8px}@media(max-width:900px){.wm-layout{grid-template-columns:1fr}.wm-form{order:-1}}@media(max-width:600px){.wm-header{align-items:stretch;flex-direction:column;padding:15px}.wm-search input{width:100%;min-width:0}.wm-filters{padding:12px 15px}.wm-table{min-width:580px}.wm-table td,.wm-table th{padding:12px}.wm-form{padding:16px}}
+  </style>`);
+  document.getElementById('tab-wages').insertAdjacentElement('beforebegin',section);
+  const groupSelect=document.getElementById('wm-group'), groupLabel=groupSelect.parentElement;
+  const groupLine=document.createElement('div');groupLine.style.cssText='display:flex;gap:8px;align-items:end';groupSelect.before(groupLine);groupLine.appendChild(groupSelect);
+  groupLine.insertAdjacentHTML('beforeend','<button type="button" id="wm-quick-group" title="Thêm tổ" aria-label="Thêm tổ" style="flex:none;width:44px;height:44px;border:1px solid #d6e2dd;border-radius:10px;font-size:21px">+</button>');
+  document.getElementById('wm-phone').parentElement.insertAdjacentHTML('afterend','<label>Địa chỉ<input id="wm-address" maxlength="300" placeholder="Địa chỉ"></label><label>Ghi chú<textarea id="wm-note" maxlength="1000" placeholder="Ghi chú thêm (tùy chọn)" style="display:block;width:100%;margin-top:6px;border:1px solid #d6e2dd;border-radius:10px;padding:11px"></textarea></label>');
+  const $=id=>document.getElementById(id), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+  const groups=()=>[{id:'cut',name:'CẮT ỦI'},{id:'xe',name:'TIỀN XE'},{id:'may',name:'THỢ MAY'},...Object.entries(window.payData?.meta?.groups||{}).filter(([,g])=>g&&g.name).map(([id,g])=>({id,name:g.name}))];
+  const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(n);
+  const sumPayments=record=>Object.values(record?.payments||{}).reduce((total,p)=>total+(Number(p?.amount)||0),0);
+  function ckTotal(id,worker){
+    if(!window.payData || !Object.prototype.hasOwnProperty.call(window.payData,'employees'))return null;
+    const employees=Object.values(window.payData.employees||{}).filter(e=>e&&e.name), workers=Object.values(window.payData.workers||{}).filter(w=>w&&w.name);
+    const linked=employees.filter(e=>String(e.workerId||'')===String(id));
+    const key=fold(worker.name).trim(), sameWorkers=workers.filter(w=>fold(w.name).trim()===key), legacy=employees.filter(e=>!e.workerId&&fold(e.name).trim()===key);
+    if(legacy.length&&(linked.length||sameWorkers.length!==1||legacy.length!==1))return null;
+    return linked.reduce((sum,e)=>sum+sumPayments(e),0)+(!linked.length&&sameWorkers.length===1&&legacy.length===1?sumPayments(legacy[0]):0);
+  }
+  let editing='', busy=false, activeGroup='';
+  function fillGroups(selected){const gs=groups();$('wm-group').innerHTML='<option value="">— Chọn tổ —</option>'+gs.map(g=>`<option value="${E(g.id)}">${E(g.name)}</option>`).join('');$('wm-group').value=selected||'';}
+  function reset(){editing='';$('wm-form').reset();fillGroups('');$('wm-title').innerHTML='<i class="fa-solid fa-user-plus" aria-hidden="true"></i> Thêm thợ';$('wm-save').innerHTML='<i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm thợ';$('wm-cancel').hidden=true;$('wm-status').textContent='';}
+  window.renderWorkerManager=function(){
+    const q=fold($('wm-search').value).trim(), entries=Object.entries(window.payData?.workers||{}).filter(([,w])=>w&&w.name).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'vi'));
+    const searched=entries.filter(([,w])=>!q||fold(w.name+' '+(w.phone||'')).includes(q));
+    const filtered=searched.filter(([,w])=>!activeGroup||w.group===activeGroup), names=Object.fromEntries(groups().map(g=>[g.id,g.name]));
+    $('wm-count').textContent=`${entries.length} thợ`;
+    $('wm-filters').innerHTML=[{id:'',name:'Tất cả'},...groups()].map(g=>`<button type="button" class="wm-filter" data-group="${E(g.id)}" aria-pressed="${activeGroup===g.id}">${E(g.name)} ${g.id?searched.filter(([,w])=>w.group===g.id).length:searched.length}</button>`).join('');
+    $('wm-list').innerHTML=filtered.length?filtered.map(([id,w],i)=>`<tr data-worker="${E(id)}"><td>${i+1}</td><td><div class="wm-person"><span class="wm-avatar" aria-hidden="true">${E((w.name.trim().split(/\s+/).pop()||'?').charAt(0).toUpperCase())}</span><span class="wm-name">${E(w.name)}</span></div></td><td><span class="wm-badge">${E(names[w.group]||'Chưa phân tổ')}</span></td><td style="font-weight:700;color:#b45309;white-space:nowrap" title="Tổng Toa CK chưa thanh toán, tất cả thời gian">${ckTotal(id,w)===null?'—':E(money(ckTotal(id,w)))}</td><td style="font-weight:700;color:#047857;white-space:nowrap" title="Tổng Tiền thợ chưa thanh toán, tất cả thời gian">${E(money(sumPayments(w)))}</td><td>${E(w.phone||'—')}</td><td><div class="wm-actions"><button type="button" data-wm="history" class="wm-action" title="Xem lịch sử" aria-label="Xem lịch sử ${E(w.name)}"><i class="fa-solid fa-receipt" aria-hidden="true"></i></button><button type="button" data-wm="edit" class="wm-action" title="Sửa" aria-label="Sửa ${E(w.name)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" data-wm="delete" class="wm-action delete" title="Xóa" aria-label="Xóa ${E(w.name)}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div></td></tr>`).join(''):'<tr><td colspan="7" style="text-align:center;padding:24px;color:#71817a">Không có thợ phù hợp.</td></tr>';
+    const selected=$('wm-group').value;fillGroups(selected);
+  };
+  $('wm-filters').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(b){activeGroup=b.dataset.group;window.renderWorkerManager();}});
+  $('wm-search').addEventListener('input',window.renderWorkerManager);$('wm-cancel').addEventListener('click',reset);
+  $('wm-list').addEventListener('click',e=>{const b=e.target.closest('[data-wm]'),row=b&&b.closest('[data-worker]');if(!row||busy)return;const id=row.dataset.worker,w=window.payData?.workers?.[id];if(!w)return;
+    if(b.dataset.wm==='history'){window.openWorkerHistory(id);return;}
+    if(b.dataset.wm==='edit'){editing=id;$('wm-name').value=w.name||'';fillGroups(w.group||'');$('wm-phone').value=w.phone||'';$('wm-address').value=w.address||'';$('wm-note').value=w.note||'';$('wm-title').textContent='Sửa thông tin thợ';$('wm-save').textContent='Lưu thay đổi';$('wm-cancel').hidden=false;$('wm-name').focus();}
+    else showConfirmModal('Xóa thợ "'+w.name+'"? Thợ còn khoản lương sẽ được giữ lại.',async()=>{if(busy)return;busy=true;try{await window.deleteWorkerProfile(id);if(editing===id)reset();showToast('Đã xóa thợ.');}catch(err){showToast(err.message||'Không xóa được thợ.','error');}finally{busy=false;}},'Xóa');
+  });
+  $('wm-form').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const profile={name:$('wm-name').value.trim(),group:$('wm-group').value,phone:$('wm-phone').value.trim(),address:$('wm-address').value.trim(),note:$('wm-note').value.trim()};if(!profile.name||!profile.group)return;busy=true;$('wm-save').disabled=true;$('wm-status').textContent='Đang lưu…';try{await window.saveWorkerProfile(editing,profile);reset();showToast('Đã lưu thông tin thợ.');}catch(err){$('wm-status').textContent=err.message||'Không lưu được thợ.';showToast($('wm-status').textContent,'error');}finally{busy=false;$('wm-save').disabled=false;}});
+  document.addEventListener('wages:data-changed',e=>{if(['workers','employees','meta'].includes(e.detail?.collection))window.renderWorkerManager();});reset();window.renderWorkerManager();
+})();
+</script>
+<script>
+(function(){
+  const select=document.getElementById('import-supplier');
+  function refreshTailors(){
+    if(!select)return;
+    const selected=select.value, workers=Object.entries(window.payData?.workers||{}).filter(([,w])=>w&&w.group==='may'&&w.name).sort((a,b)=>a[1].name.localeCompare(b[1].name,'vi'));
+    select.replaceChildren(new Option(workers.length?'— Chọn thợ may —':'Chưa có thợ may',''));
+    workers.forEach(([id,w])=>select.add(new Option(w.name,id)));
+    if(workers.some(([id])=>id===selected))select.value=selected;
+  }
+  document.addEventListener('wages:data-changed',e=>{if(e.detail?.collection==='workers')refreshTailors();}); refreshTailors();
+  const panel=document.getElementById('tab-workers-manager'), filters=document.getElementById('wm-filters'); if(!panel||!filters)return;
+  const filterRow=document.createElement('div');filterRow.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-right:20px;border-bottom:1px solid #e1eae6';
+  filters.insertAdjacentElement('beforebegin',filterRow);filterRow.appendChild(filters);filters.style.cssText='flex:1;border-bottom:0';
+  const toggle=document.createElement('button');toggle.type='button';toggle.id='wm-groups-toggle';toggle.className='border rounded-lg px-3 py-2 text-sm font-semibold';toggle.innerHTML='<i class="fa-solid fa-layer-group"></i> Quản lý tổ';filterRow.appendChild(toggle);
+  const bar=document.createElement('div');bar.style.cssText='display:none;position:fixed;inset:0;z-index:100;background:#0f172a80;align-items:center;justify-content:center;padding:16px';
+  bar.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="wm-groups-title" style="width:min(100%,520px);max-height:85vh;overflow:auto;background:white;border-radius:16px;padding:22px;box-shadow:0 12px 35px #0003"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="wm-groups-title" style="font-weight:700;font-size:19px">Quản lý tổ</h2><button type="button" id="wm-groups-close" aria-label="Đóng" style="font-size:22px;color:#64748b">×</button></div><p style="font-size:13px;color:#64748b;margin:5px 0 16px">Thêm, đổi tên hoặc xóa tổ tự tạo. Chỉ xóa tổ không còn thợ.</p><div style="display:flex;gap:8px"><input id="wm-group-new" maxlength="80" placeholder="Tên tổ mới" aria-label="Tên tổ mới" style="flex:1;min-width:0;border:1px solid #d6e2dd;border-radius:10px;padding:10px"><button type="button" id="wm-group-add" style="background:#007a57;color:white;border-radius:10px;padding:10px 16px;font-weight:700">+ Thêm</button></div><p id="wm-group-error" role="status" style="color:#be123c;font-size:13px;margin-top:8px"></p><div id="wm-groups-list" style="margin-top:12px"></div></div>';
+  document.body.appendChild(bar);
+  const list=bar.querySelector('#wm-groups-list'), add=bar.querySelector('#wm-group-add'),newName=bar.querySelector('#wm-group-new'),error=bar.querySelector('#wm-group-error');let selectNew=false,expandedGroup='';
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function render(){
+    const groups=window.payData?.meta?.groups||{}, workers=Object.entries(window.payData?.workers||{}), builtins=[['cut',{name:'CẮT ỦI'}],['xe',{name:'TIỀN XE'}],['may',{name:'THỢ MAY'}]];
+    const icon='w-8 h-8 shrink-0 text-slate-400';
+    list.innerHTML=builtins.concat(Object.entries(groups).filter(([,g])=>g&&g.name)).map(([id,g])=>{
+      const fixed=['cut','xe','may'].includes(id),members=workers.filter(([,w])=>w?.group===id).sort((a,b)=>String(a[1].name||'').localeCompare(String(b[1].name||''),'vi')),expanded=expandedGroup===id;
+      const actions=fixed?`<button type="button" disabled class="${icon} opacity-40" title="Tổ mặc định không thể đổi tên" aria-label="Không thể đổi tên tổ mặc định"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" disabled class="${icon} opacity-40" title="Tổ mặc định không thể xóa" aria-label="Không thể xóa tổ mặc định"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>`:`<button type="button" data-action="edit" class="${icon} hover:text-blue-600" title="Đổi tên tổ" aria-label="Đổi tên ${esc(g.name)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" data-action="delete" class="${icon} hover:text-rose-600" title="Xóa tổ" aria-label="Xóa ${esc(g.name)}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>`;
+      const people=expanded?`<div class="pb-3 pl-3 space-y-1"><button type="button" data-action="worker-add" class="text-sm font-semibold text-emerald-700 py-2">+ Thêm thợ vào tổ</button>${members.length?members.map(([wid,w])=>`<div class="flex items-center gap-2 border-t border-slate-100 py-2" data-worker-id="${esc(wid)}"><span class="flex-1 min-w-0 text-sm text-emerald-700 font-semibold">${esc(w.name||'')}</span><button type="button" data-action="worker-edit" title="Sửa thợ" aria-label="Sửa ${esc(w.name||'')}" class="${icon} hover:text-blue-600"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" data-action="worker-delete" title="Xóa thợ" aria-label="Xóa ${esc(w.name||'')}" class="${icon} hover:text-rose-600"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div>`).join(''):'<p class="text-xs text-slate-500 py-2">Tổ chưa có thợ.</p>'}</div>`:'';
+      return `<div class="border-b border-slate-100" data-id="${esc(id)}"><div class="flex items-center gap-2 py-2"><button type="button" data-action="members" aria-expanded="${expanded}" class="flex-1 min-w-0 text-left truncate text-sm font-medium text-slate-800">${expanded?'▾':'▸'} ${esc(g.name)}</button><button type="button" data-action="members" aria-label="Xem thợ tổ ${esc(g.name)}" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">${members.length} thợ</button>${actions}</div>${people}</div>`;
+    }).join('');
+  }
+  function open(quick){selectNew=quick;expandedGroup='';error.textContent='';newName.value='';bar.style.display='flex';toggle.setAttribute('aria-expanded','true');render();newName.focus();}
+  function close(){bar.style.display='none';toggle.setAttribute('aria-expanded','false');toggle.focus();}
+  toggle.onclick=()=>open(false);toggle.setAttribute('aria-expanded','false');document.getElementById('wm-quick-group').onclick=()=>open(true);bar.querySelector('#wm-groups-close').onclick=close;bar.addEventListener('click',e=>{if(e.target===bar)close();});bar.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+  async function change(action,id,name){try{const result=await window.changeWorkerGroup(action,id,name);error.textContent='';showToast('Đã cập nhật tổ.');return result;}catch(e){error.textContent=e.message||'Không thể cập nhật tổ.';return null;}}
+  add.onclick=async()=>{const name=newName.value.trim();if(!name){newName.focus();return;}add.disabled=true;const id=await change('add','',name);add.disabled=false;if(id){newName.value='';if(selectNew){const sel=document.getElementById('wm-group');if(!Array.from(sel.options).some(o=>o.value===id))sel.add(new Option(name,id));sel.value=id;close();}}};newName.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add.click();}});
+  list.onclick=e=>{const button=e.target.closest('[data-action]'),row=button?.closest('[data-id]');if(!row)return;const id=row.dataset.id,action=button.dataset.action;
+    if(action==='members'){expandedGroup=expandedGroup===id?'':id;render();return;}
+    if(action.startsWith('worker-')){const wid=button.closest('[data-worker-id]')?.dataset.workerId;close();document.getElementById('wm-search').value='';window.renderWorkerManager();const filter=Array.from(filters.querySelectorAll('[data-group]')).find(b=>b.dataset.group===id);if(filter)filter.click();
+      if(action==='worker-add'){document.getElementById('wm-cancel').click();document.getElementById('wm-group').value=id;document.getElementById('wm-form').scrollIntoView({behavior:'smooth',block:'center'});document.getElementById('wm-name').focus();}
+      else {const target=Array.from(document.querySelectorAll('#wm-list [data-worker]')).find(el=>el.dataset.worker===wid);target?.querySelector(action==='worker-edit'?'[data-wm="edit"]':'[data-wm="delete"]')?.click();}return;}
+    const g=window.payData?.meta?.groups?.[id];if(!g)return;if(action==='edit'){const name=prompt('Tên tổ:',g.name);if(name!==null&&name.trim())change('edit',id,name);}else if(action==='delete'&&confirm('Xóa tổ "'+g.name+'"?'))change('delete',id,'');};
+  document.addEventListener('wages:data-changed',e=>{if(['meta','workers'].includes(e.detail?.collection)&&bar.style.display!=='none')render();});
+})();
+</script>
+<style>
+  #import-history-table-body .import-partner-name{font-weight:750;color:#1748c7;font-size:1.05em}
+  html.dark #import-history-table-body .import-partner-name{color:#a5c4ff}
+</style>
+<script>
+(function(){
+  const input=document.getElementById('import-tailor-search'),select=document.getElementById('import-supplier'),box=document.getElementById('import-tailor-results');if(!input||!select||!box)return;
+  const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim();
+  let matches=[],active=-1;
+  function close(){box.style.display='none';input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;}
+  function paint(){const query=fold(input.value);matches=Object.entries(window.payData?.workers||{}).filter(([,w])=>w&&w.group==='may'&&w.name&&fold(w.name).includes(query)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'vi'));box.replaceChildren();active=-1;
+    if(!matches.length){const empty=document.createElement('div');empty.style.cssText='padding:12px;color:#64748b;font-size:14px';empty.textContent='Không tìm thấy thợ may';box.appendChild(empty);}
+    matches.forEach(([id,w],i)=>{const button=document.createElement('button');button.type='button';button.id='tailor-option-'+i;button.setAttribute('role','option');button.style.cssText='display:block;width:100%;text-align:left;padding:10px 12px;background:white;color:#1748c7;font-weight:700;border-bottom:1px solid #edf2ef';button.textContent=w.name;button.addEventListener('click',()=>choose(id,w.name));box.appendChild(button);});
+    box.style.display='block';input.setAttribute('aria-expanded','true');}
+  function choose(id,name){select.value=id;input.value=name;select.dispatchEvent(new Event('change',{bubbles:true}));close();}
+  input.addEventListener('input',()=>{select.value='';paint();});input.addEventListener('focus',paint);
+  input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(box.style.display==='none')paint();if(!matches.length)return;active=(active+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length;const buttons=box.querySelectorAll('[role=option]');buttons.forEach((b,i)=>{b.style.background=i===active?'#e4f8ee':'white';b.setAttribute('aria-selected',String(i===active));});input.setAttribute('aria-activedescendant',buttons[active].id);buttons[active].scrollIntoView({block:'nearest'});}else if(e.key==='Enter'&&box.style.display!=='none'&&matches.length){e.preventDefault();const [id,w]=matches[active<0?0:active];choose(id,w.name);}});
+  document.addEventListener('pointerdown',e=>{if(e.target!==input&&!box.contains(e.target))close();});
+  document.addEventListener('wages:data-changed',e=>{if(e.detail?.collection==='workers'){if(select.value&&!window.payData?.workers?.[select.value]){select.value='';input.value='';}if(document.activeElement===input)paint();}});
+})();
+</script>
+<script>
+(function(){
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');
+  const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(Number(n)||0);
+  const labels={add:'Thêm khoản',paid:'Đã thanh toán',deleted:'Đã xóa',edit:'Sửa khoản'};
+  window.openWorkerHistory=function(id){
+    const data=window.payData||{},worker=data.workers?.[id];if(!worker){showToast('Không tìm thấy thợ.','error');return;}
+    const key=norm(worker.name),workers=Object.values(data.workers||{}).filter(w=>norm(w?.name)===key),employees=Object.values(data.employees||{}).filter(e=>norm(e?.name)===key);
+    const nameUnique=workers.length===1,ckUnique=nameUnique&&employees.length===1&&(!employees[0].workerId||String(employees[0].workerId)===String(id));
+    const events=Object.values(data.history||{}).filter(h=>h&&['workers','employees'].includes(h.coll||'employees')&&((h.workerId&&String(h.workerId)===String(id))||(!h.workerId&&norm(h.empName)===key&&(h.coll==='workers'?nameUnique:ckUnique)))).map(h=>({time:Number(h.time)||0,type:h.coll==='workers'?'Tiền thợ':'Toa CK',description:labels[h.type]||'Thay đổi',amount:h.amount}));
+    (window.historyData||[]).filter(h=>h&&h.type==='IMPORT'&&h.workerId&&String(h.workerId)===String(id)).forEach(h=>events.push({time:Number(h.timestamp)||0,type:'Nhập kho',description:'Phiếu '+String(h.id||'—')+' · '+(h.items||[]).length+' mặt hàng',amount:h.total}));
+    events.sort((a,b)=>b.time-a.time);
+    const old=document.getElementById('worker-history-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='worker-history-modal';modal.style.cssText='position:fixed;inset:0;z-index:100;background:#0f172a80;display:flex;align-items:center;justify-content:center;padding:16px';
+    modal.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="worker-history-title" style="background:white;width:min(100%,720px);max-height:85vh;overflow:auto;border-radius:16px;padding:22px"><div class="flex items-center justify-between gap-3"><h2 id="worker-history-title" class="font-bold text-lg text-slate-800">Lịch sử · ${esc(worker.name)}</h2><button type="button" data-close aria-label="Đóng" class="w-9 h-9 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><p class="text-xs text-slate-500 mt-2">Lịch sử ghi theo tên chỉ hiện khi có thể xác định duy nhất; phiếu nhập dùng mã thợ. Lịch sử dưới tên cũ có thể không xuất hiện.</p><div class="overflow-x-auto mt-4"><table style="width:100%;border-collapse:collapse;text-align:left;min-width:480px"><thead><tr class="bg-slate-50 text-slate-500 text-xs"><th class="p-2">Thời gian</th><th class="p-2">Loại</th><th class="p-2">Nội dung</th><th class="p-2 text-right">Số tiền</th></tr></thead><tbody>${events.length?events.map(e=>`<tr class="border-t border-slate-100"><td class="p-2 text-sm whitespace-nowrap">${e.time?esc(new Date(e.time).toLocaleString('vi-VN')):'—'}</td><td class="p-2 text-sm font-semibold">${esc(e.type)}</td><td class="p-2 text-sm">${esc(e.description)}</td><td class="p-2 text-sm font-semibold text-right whitespace-nowrap">${money(e.amount)}</td></tr>`).join(''):'<tr><td colspan="4" class="p-6 text-sm text-center text-slate-500">Chưa có lịch sử có thể liên kết.</td></tr>'}</tbody></table></div></div>`;
+    document.body.appendChild(modal);const close=()=>modal.remove();modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('[data-close]'))close();});modal.addEventListener('keydown',e=>{if(e.key==='Escape')close();});modal.querySelector('[data-close]').focus();
+  };
+})();
+</script>
+<style id="group-color-styles">
+  .group-color{background:var(--group-bg)!important;color:var(--group-fg)!important;border-color:var(--group-border)!important}
+  .group-color[aria-pressed="true"],.group-color.bg-blue-600{background:var(--group-fg)!important;color:#fff!important;border-color:var(--group-fg)!important;box-shadow:0 0 0 2px var(--group-border)}
+  .group-color option{color:#17201e;background:#fff}
+</style>
+<script>
+(function(){
+  const palette=[['#075985','#e0f2fe','#7dd3fc'],['#7c2d12','#ffedd5','#fdba74'],['#6b21a8','#f3e8ff','#d8b4fe'],['#9f1239','#ffe4e6','#fda4af'],['#065f46','#d1fae5','#6ee7b7'],['#3730a3','#e0e7ff','#a5b4fc'],['#854d0e','#fef9c3','#fde047'],['#155e75','#cffafe','#67e8f9'],['#9d174d','#fce7f3','#f9a8d4'],['#3f6212','#ecfccb','#bef264'],['#5b21b6','#ede9fe','#c4b5fd'],['#854d0e','#fef3c7','#fcd34d']];
+  const clean=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');
+  const customerFixed={'tg':0,'tỉnh':1,'khác':2,'khách lẻ':3,'hđ':4,'khách lẻ hn':5};
+  const workerFixed={cut:0,xe:1,may:2};
+  function assignment(kind){const fixed=kind==='customer'?customerFixed:workerFixed,out={...fixed},used=new Set(Object.values(out));let keys;
+    if(kind==='customer')keys=[...(window.customerGroups||[]),...(window.customers||[]).map(c=>c.group)].map(clean);
+    else keys=Object.keys(window.payData?.meta?.groups||{});
+    [...new Set(keys.filter(Boolean))].sort().forEach(k=>{if(out[k]!==undefined)return;let index=palette.findIndex((_,i)=>!used.has(i));if(index<0){let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))>>>0;index=h%palette.length;}out[k]=index;used.add(index);});return out;}
+  function paint(el,kind,key,map){if(!key||map[key]===undefined)return;const [fg,bg,border]=palette[map[key]];el.classList.add('group-color');el.style.setProperty('--group-fg',fg);el.style.setProperty('--group-bg',bg);el.style.setProperty('--group-border',border);}
+  function apply(doc){if(!doc?.body)return;const cm=assignment('customer'),wm=assignment('worker');
+    doc.querySelectorAll('.cg-tag:not(.cg-none)').forEach(el=>paint(el,'customer',clean(el.textContent),cm));
+    doc.querySelectorAll('#customer-group-chips [data-g],#cg-mgr-body [data-cg="customers"]').forEach(el=>paint(el,'customer',clean(el.dataset.g),cm));
+    doc.querySelectorAll('#wm-filters [data-group]').forEach(el=>paint(el,'worker',el.dataset.group,wm));
+    doc.querySelectorAll('#wm-list .wm-badge').forEach(el=>{const id=el.closest('[data-worker]')?.dataset.worker;paint(el,'worker',window.payData?.workers?.[id]?.group,wm);});
+    doc.querySelectorAll('#wm-groups-list [data-action="members"]').forEach(el=>paint(el,'worker',el.closest('[data-id]')?.dataset.id,wm));
+    doc.querySelectorAll('[data-worker-group]').forEach(el=>{const p=palette[wm[el.dataset.workerGroup]];if(p){el.style.color=p[0];el.style.borderColor=p[2];}});
+    const customerSelects=['customer-f-group','debt-group','cr-group','up-group','export-history-group','luong-group'];
+    const workerSelects=['wm-group'];
+    customerSelects.concat(workerSelects).forEach(id=>{const sel=doc.getElementById(id);if(!sel)return;const kind=workerSelects.includes(id)?'worker':'customer',map=kind==='worker'?wm:cm;Array.from(sel.options).forEach(o=>{const k=kind==='worker'?o.value:clean(o.value),p=palette[map[k]];if(p){o.style.backgroundColor=p[1];o.style.color=p[0];}});});
+  }
+  let queued=false;function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;apply(document);const frame=document.getElementById('wages-frame');try{apply(frame?.contentDocument);}catch(e){}});}
+  new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});
+  const frame=document.getElementById('wages-frame');let observed=null;function watchFrame(){try{const doc=frame.contentDocument;if(!doc?.body||observed===doc)return;observed=doc;new MutationObserver(schedule).observe(doc.body,{childList:true,subtree:true,characterData:true});schedule();}catch(e){}}
+  if(frame){frame.addEventListener('load',watchFrame);watchFrame();}document.addEventListener('app:data-changed',schedule);document.addEventListener('wages:data-changed',schedule);schedule();
 })();
 </script>
 </body>
