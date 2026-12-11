@@ -2910,7 +2910,10 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;line-h
                     <div class="flex justify-between text-slate-500"><span>Tạm tính:</span><span id="inv-subtotal">0 ₫</span></div>
                     <div class="flex justify-between text-slate-500"><span id="inv-tax-label">Thuế:</span><span id="inv-tax">0 ₫</span></div>
                 </div>
-                <!-- BỔ SUNG KHỐI TỔNG CỘNG TIỀN VÀO ĐÂY ĐỂ SỬA LỖI CANNOT SET PROPERTIES OF NULL -->
+                <div class="flex justify-between items-center text-sm font-semibold pt-3 border-t">
+                    <span>Tổng số lượng:</span>
+                    <span id="inv-total-quantity">0</span>
+                </div>
                 <div class="flex justify-between items-center font-bold text-sm pt-3 border-t">
                     <span>Tổng thanh toán:</span>
                     <span id="inv-total-price" class="text-blue-600 text-base">0 ₫</span>
@@ -4469,6 +4472,7 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;line-h
         function renderInvoiceItems() {
             if (!currentInvoiceOrder) return;
             const items = currentInvoiceOrder.items;
+            document.getElementById('inv-total-quantity').textContent = items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0).toLocaleString('vi-VN');
             const totalRecords = items.length;
             const totalPages = Math.ceil(totalRecords / invoicePageSize) || 1;
             if (invoiceCurrentPage > totalPages) invoiceCurrentPage = totalPages;
@@ -7170,7 +7174,7 @@ html.dark .up-head{color:#94a3b8}
     busy = true; showToast('Đang tạo file PDF...');
     const host = document.createElement('div');
     host.setAttribute('data-pdf-host', '1');
-    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:760px;background:#fff;z-index:-1;';
+    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:760px;padding-bottom:16px;box-sizing:border-box;background:#fff;z-index:-1;';
     try {
       if (document.fonts && document.fonts.load) {
         await Promise.all(['400', '500', '600', '700'].map(w => document.fonts.load(`${w} 13px "Be Vietnam Pro"`))).catch(() => {});
@@ -7180,9 +7184,17 @@ html.dark .up-head{color:#94a3b8}
       const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
       for (let i = 0; i < pages.length; i++) {
         host.innerHTML = pages[i];
-        const canvas = await window.html2canvas(host.firstElementChild, {
-          scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 800,
-          onclone: d => { const h = d.querySelector('[data-pdf-host]'); if (h) { h.style.left = '0'; } }
+        const captureHeight = Math.ceil(Math.max(host.scrollHeight, host.getBoundingClientRect().height));
+        const canvas = await window.html2canvas(host, {
+          scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+          width: 760, height: captureHeight, windowWidth: 800,
+          windowHeight: Math.max(800, captureHeight + 64), scrollX: 0, scrollY: 0,
+          onclone: d => {
+            const h = d.querySelector('[data-pdf-host]');
+            if (h) { h.style.left = '0'; h.style.top = '0'; }
+            d.documentElement.style.overflow = 'visible';
+            d.body.style.overflow = 'visible';
+          }
         });
         if (i > 0) pdf.addPage();
         let w = 190, h = w * canvas.height / canvas.width;
