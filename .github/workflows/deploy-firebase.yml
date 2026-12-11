@@ -1,0 +1,35 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-hosting-qualykho2026
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare site and Firebase Hosting target
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          printf '%s\n' '{"hosting":{"target":"quanly","public":"www","ignore":["firebase.json","**/.*","**/node_modules/**"],"headers":[{"source":"**/*.html","headers":[{"key":"Cache-Control","value":"no-cache"}]}]}}' > firebase.json
+          printf '%s\n' '{"projects":{"default":"trinhd-9ddf5"},"targets":{"trinhd-9ddf5":{"hosting":{"quanly":["qualykho2026"]}}}}' > .firebaserc
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRINHD_9DDF5 }}'
+          projectId: trinhd-9ddf5
+          target: quanly
+          channelId: live
