@@ -701,8 +701,8 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
             <section id="tab-export" class="tab-content hidden">
                 <div class="sales-workspace grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 lg:h-[calc(100dvh-7.25rem)]">
                     <div class="flex flex-col gap-3 min-h-0">
-                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-2 items-center">
-                            <div class="relative flex-1 min-w-[10rem]">
+                        <div class="pos-tools bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-2 items-center">
+                            <div class="pos-search-field relative flex-1 min-w-[10rem]">
                                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
                                 <input type="text" id="pos-search" oninput="renderPosProducts()" placeholder="Tìm sản phẩm cần bán..." role="combobox" aria-label="Tìm sản phẩm" aria-controls="pos-search-options" aria-expanded="false" autocomplete="off" class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 pl-10 pr-3 py-2.5">
                                 <div id="pos-search-options" role="listbox" hidden></div>
@@ -9627,6 +9627,19 @@ input::placeholder,textarea::placeholder{font-weight:400!important}
 #pos-search-options button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:9px;border-radius:7px;font-size:13px}
 #pos-search-options button:hover,#pos-search-options button:focus{background:rgba(4,120,87,.1)}
 #pos-search-options button:disabled{opacity:.55}
+@media (max-width:767px) {
+  #tab-export .pos-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:stretch; }
+  #tab-export .pos-search-field { grid-column:1/-1; min-width:0; }
+  #tab-export .pos-search-field > i { top:22px; pointer-events:none; }
+  #tab-export #pos-search { height:44px; font-size:16px; }
+  #tab-export .pos-tools > .category-combo { min-width:0; }
+  #tab-export .pos-tools > button { justify-content:center; white-space:normal; padding-inline:8px; }
+  #tab-export #pos-search-options {
+    position:relative; inset:auto; margin-top:6px; max-height:var(--pos-results-height, 40dvh);
+    overscroll-behavior:contain; box-shadow:none;
+  }
+  #tab-export #pos-search-options button { min-height:44px; }
+}
 #pos-product-grid .pd-tile .f{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem}
 #pos-product-grid .pd-tile h4{font-size:14px;line-height:1.3}
 #pos-product-grid .pd-tile .pr{font-size:14px}
@@ -9661,6 +9674,20 @@ html.dark .pos-line-total strong{color:#6ee7b7}
 (function(){
   const input=document.getElementById('pos-search'),box=document.getElementById('pos-search-options'),category=document.getElementById('pos-category-filter');
   if(!input||!box)return;
+  const viewport = window.visualViewport;
+  const mobile = window.matchMedia('(max-width:767px)');
+  function fitResults() {
+    if (box.hidden || !mobile.matches) return;
+    const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    const nav = document.getElementById('bottom-nav');
+    const visibleBottom = nav && nav.getBoundingClientRect().height ? Math.min(viewportBottom, nav.getBoundingClientRect().top) : viewportBottom;
+    const space = visibleBottom - box.getBoundingClientRect().top - 8;
+    box.style.setProperty('--pos-results-height', Math.max(48, Math.min(320, Math.floor(space))) + 'px');
+  }
+  viewport?.addEventListener('resize', fitResults);
+  viewport?.addEventListener('scroll', fitResults);
+  window.addEventListener('resize', fitResults);
+  document.getElementById('main-scroll')?.addEventListener('scroll', fitResults, { passive: true });
   const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
   function close(){box.hidden=true;input.setAttribute('aria-expanded','false')}
   window.renderPosSearchOptions=function(showAll){
@@ -9668,9 +9695,10 @@ html.dark .pos-line-total strong{color:#6ee7b7}
     const rows=(window.products||[]).filter(p=>(!cat||p.category===cat)&&(!q||fold([p.name,p.code].join(' ')).includes(q))).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'vi',{numeric:true,sensitivity:'base'}));
     box.innerHTML=rows.length?rows.map(p=>`<button type="button" role="option" data-pos-id="${esc(p.id)}" ${Number(p.stock)>0?'':'disabled'}><span><b>${esc(p.name)}</b><small class="block text-slate-500">${esc(p.code||'')} · Còn ${(Number(p.stock)||0).toLocaleString('vi-VN')}</small></span><strong class="text-emerald-700 whitespace-nowrap">${formatVND(p.sellPrice)}</strong></button>`).join(''):'<p class="p-3 text-sm text-slate-500">Không tìm thấy sản phẩm</p>';
     if(showAll===true)box.scrollTop=0;box.hidden=false;input.setAttribute('aria-expanded','true');
+    fitResults();
   };
-  input.addEventListener('focus',()=>window.renderPosSearchOptions(true));
-  input.addEventListener('click',()=>window.renderPosSearchOptions(true));
+  input.addEventListener('focus',()=>window.renderPosSearchOptions(!input.value.trim()));
+  input.addEventListener('click',()=>window.renderPosSearchOptions(!input.value.trim()));
   input.addEventListener('input',window.renderPosSearchOptions);
   input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'){const first=box.querySelector('button:not(:disabled)');if(first){e.preventDefault();first.focus()}}else if(e.key==='Enter'&&!box.hidden){const first=box.querySelector('button:not(:disabled)');if(first){e.preventDefault();first.click()}}});
   box.addEventListener('click',e=>{const b=e.target.closest('[data-pos-id]');if(!b||b.disabled)return;addToCart(b.dataset.posId);input.value='';close();input.focus();close()});
