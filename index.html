@@ -720,6 +720,11 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                             <h2 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-cart-shopping text-blue-600"></i> Đơn hàng mới</h2>
                             <button onclick="clearCart()" class="text-sm text-rose-500 hover:underline">Xóa tất cả</button>
                         </div>
+                        <form onsubmit="event.preventDefault(); applyCartBulkQty()" class="px-3 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2 text-sm shrink-0">
+                            <label for="cart-bulk-qty" class="font-medium text-slate-600">Số lượng chung</label>
+                            <input id="cart-bulk-qty" type="number" inputmode="numeric" min="1" step="1" required value="1" class="w-16 min-h-11 text-center font-semibold bg-white border border-slate-200 rounded-lg p-1.5">
+                            <button type="submit" id="cart-bulk-apply" disabled class="flex-1 min-h-11 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">Áp dụng cho tất cả</button>
+                        </form>
                         <div class="pos-checkout p-3 border-t border-slate-200 space-y-2 shrink-0 bg-slate-50 rounded-b-xl">
                             <div class="flex gap-2">
                                 <div class="relative flex-1 min-w-0" id="customer-picker">
@@ -4216,6 +4221,30 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;line-h
             </div>`;
         }
 
+        function applyCartBulkQty() {
+            if (!cart.length || document.getElementById('checkout-btn')?.disabled) return;
+            const quantity = document.getElementById('cart-bulk-qty').valueAsNumber;
+            if (!Number.isSafeInteger(quantity) || quantity < 1) {
+                showToast('Nhập số lượng là số nguyên từ 1 trở lên.', 'error');
+                return;
+            }
+            const products = new Map(window.products.map(product => [String(product.id), product]));
+            const requested = new Map();
+            for (const item of cart) {
+                const id = String(item.id);
+                const needed = (requested.get(id) || 0) + quantity;
+                const stock = Number(products.get(id)?.stock) || 0;
+                if (needed > stock) {
+                    showToast(`${item.name} chỉ còn ${stock.toLocaleString('vi-VN')} sản phẩm. Số lượng trong giỏ chưa thay đổi.`, 'error');
+                    return;
+                }
+                requested.set(id, needed);
+            }
+            cart.forEach(item => { item.qty = quantity; });
+            renderCart();
+            showToast(`Đã áp dụng số lượng ${quantity.toLocaleString('vi-VN')} cho ${cart.length} dòng hàng.`);
+        }
+
         function updateCartQtyDirect(id, val) {
             const item = cart.find(i => String(i.id) === String(id));
             if (!item) return;
@@ -4264,6 +4293,8 @@ div:has(>#cr-fab-card)>div>h3{font-size:clamp(11px,1.05vw,17px)!important;line-h
         function renderCart() {
             const container = document.getElementById('cart-items');
             if (!container) return;
+            const bulkApply = document.getElementById('cart-bulk-apply');
+            if (bulkApply) bulkApply.disabled = cart.length === 0;
             if (cart.length === 0) { 
                 container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Giỏ hàng trống</p>`; 
                 cartTaxInfo(0); document.getElementById('cart-total-price').innerText = '0 ₫'; const qEl = document.getElementById('cart-total-qty'); if (qEl) qEl.innerText = '0'; 
