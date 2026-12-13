@@ -255,6 +255,11 @@ html body thead th{font-size:12px}
 <style id="v4css">
 /* Thanh lọc ngày */
 .rf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;width:100%}
+#stock-history-tabs{display:flex;gap:4px;background:var(--line-soft,#edf3f4);border-radius:12px;padding:4px;max-width:100%}
+#stock-history-tabs button{flex:1 1 auto;padding:8px 14px;min-height:38px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted,#536773)}
+#stock-history-tabs button[aria-pressed=true]{background:#006e62;color:white;box-shadow:0 1px 3px #102b3620}
+#stock-history-tabs button:focus-visible{outline:2px solid var(--ink,#102b36);outline-offset:2px}
+@media(max-width:640px){#stock-history-tabs{width:100%}#stock-history-tabs button{padding:6px;font-size:13px;min-height:44px}}
 .rf .rng{display:inline-flex;align-items:center;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);padding:0 4px 0 11px;transition:border-color .15s,box-shadow .15s}
 .rf .rng:focus-within{border-color:var(--brand,#047857);box-shadow:0 0 0 3px rgba(4,120,87,.14)}
 .rf .rng>i{color:var(--muted);font-size:13px;margin-right:4px}
@@ -760,7 +765,11 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
             <section id="tab-import-history" class="tab-content hidden space-y-6">
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-2">
                     <h2 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-file-arrow-down text-emerald-600"></i> Lịch sử nhập kho</h2>
-                    <input type="search" oninput="filterRows('import-history-table-body',this.value)" placeholder="Lọc theo mã, tên, sản phẩm..." class="w-56 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-blue-500">
+                    <div id="stock-history-tabs" role="group" aria-label="Loại phiếu kho">
+                        <button type="button" data-kind="IMPORT" aria-pressed="true" aria-controls="import-history-table-body">Thợ may</button>
+                        <button type="button" data-kind="ADJUST" aria-pressed="false" aria-controls="import-history-table-body">Điều chỉnh tồn kho</button>
+                    </div>
+                    <input id="stock-history-search" type="search" oninput="renderImportHistory()" aria-label="Tìm phiếu kho" placeholder="Lọc theo mã, tên, sản phẩm..." class="w-56 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
@@ -7251,11 +7260,12 @@ html.dark .up-head{color:#94a3b8}
   };
   function listPages(kind, hs) {
     const isEx = kind === 'export';
-    const title = isEx ? 'LỊCH SỬ BÁN HÀNG' : 'LỊCH SỬ NHẬP KHO & ĐIỀU CHỈNH TỒN';
-    const head = isEx ? ['STT', 'Mã', 'Thời gian', 'Khách hàng', 'Chi tiết', 'Tổng tiền', 'Lãi'] : ['STT', 'Mã', 'Thời gian', 'NCC / Lý do', 'Chi tiết', 'Tổng tiền'];
+    const adjust = hs[0]?.type === 'ADJUST';
+    const title = isEx ? 'LỊCH SỬ BÁN HÀNG' : adjust ? 'ĐIỀU CHỈNH TỒN KHO' : 'NHẬP KHO TỪ THỢ MAY';
+    const head = isEx ? ['STT', 'Mã', 'Thời gian', 'Khách hàng', 'Chi tiết', 'Tổng tiền', 'Lãi'] : ['STT', 'Mã', 'Thời gian', adjust ? 'Lý do' : 'Thợ may', 'Chi tiết', adjust ? 'Chênh lệch' : 'Tổng tiền'];
     const al = isEx ? ['center', 'left', 'left', 'left', 'left', 'right', 'right'] : ['center', 'left', 'left', 'left', 'left', 'right'];
     const rows = hs.map((h, k) => {
-      const r = [k + 1, h.id, h.date || '', h.partner || '', summ(h), h.type === 'ADJUST' ? '—' : money(total(h))];
+      const r = [k + 1, h.id, h.date || '', h.partner || '', summ(h), adjust ? stockDelta(h) : money(total(h))];
       if (isEx) r.push(money(calcOrderProfit(h).profit));
       return r;
     });
@@ -7275,7 +7285,7 @@ html.dark .up-head{color:#94a3b8}
              <div style="font-size:12px;color:${MUTED};margin-top:4px">${period} · Xuất lúc ${new Date().toLocaleString('vi-VN')}</div></div>`
         : `<div style="font-size:12px;color:${MUTED};margin-bottom:10px">${title} (tiếp theo)</div>`;
       const sum = last ? `<div style="margin-top:12px;padding-top:10px;border-top:1.5px solid ${INK};display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px">
-          <span>Tổng số: <b>${hs.length}</b> phiếu</span><span>Tổng tiền: <b style="color:${BRAND}">${money(sumTotal)}</b></span>${isEx ? `<span>Tổng lãi: <b>${money(sumProfit)}</b></span>` : ''}</div>` : '';
+          <span>Tổng số: <b>${hs.length}</b> phiếu</span>${adjust ? '' : `<span>Tổng tiền: <b style="color:${BRAND}">${money(sumTotal)}</b></span>`}${isEx ? `<span>Tổng lãi: <b>${money(sumProfit)}</b></span>` : ''}</div>` : '';
       return paper(top + tableHTML(head, al, ch) + sum + pageFoot(p + 1, chunks.length), '760px');
     });
   }
@@ -7418,7 +7428,7 @@ html.dark .up-head{color:#94a3b8}
   window.downloadListPDF = function (kind) {
     const hs = visibleEntries(kind);
     if (!hs.length) { showToast('Không có dữ liệu để xuất PDF.', 'error'); return; }
-    const name = (kind === 'export' ? 'LichSuBanHang_' : 'LichSuNhapKho_') + new Date().toISOString().slice(0, 10) + '.pdf';
+    const name = (kind === 'export' ? 'LichSuBanHang_' : hs[0].type === 'ADJUST' ? 'DieuChinhTonKho_' : 'LichSuNhapKho_') + new Date().toISOString().slice(0, 10) + '.pdf';
     makePDF(listPages(kind, hs), name);
   };
 
@@ -7525,24 +7535,46 @@ html.dark .up-head{color:#94a3b8}
   };
   const hasRange = kind => { const r = rangeOf(kind); return !!(r.from || r.to); };
 
+  let stockHistoryKind = 'IMPORT';
+  function stockDelta(h) {
+    const lines = items(h);
+    if (!lines.length || lines.some(i => i.oldStock == null || i.newStock == null)) return '—';
+    return lines.reduce((s,i) => s + num(i.newStock) - num(i.oldStock), 0)
+      .toLocaleString('vi-VN', {signDisplay:'exceptZero'});
+  }
+  const stockSearchKey = value => String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').trim();
+  $('stock-history-tabs').addEventListener('click', e => {
+    const button = e.target.closest('button[data-kind]');
+    if (!button || button.dataset.kind === stockHistoryKind) return;
+    stockHistoryKind = button.dataset.kind;
+    window.renderImportHistory();
+  });
   window.renderImportHistory = function () {
     const tb = $('import-history-table-body'); if (!tb) return;
     bindTable('import-history-table-body'); ensureHeader('import');
-    const rows = window.historyData.filter(h => (h.type === 'IMPORT' || h.type === 'ADJUST') && inRange(h, 'import'));
+    const adj = stockHistoryKind === 'ADJUST';
+    $('stock-history-tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === stockHistoryKind)));
+    const headers = tb.closest('table').tHead.rows[0].cells;
+    headers[1].textContent = adj ? 'Lý do' : 'Nhà cung cấp · Thợ may';
+    headers[2].textContent = adj ? 'Tồn trước → sau' : 'Hàng đã nhập';
+    headers[3].textContent = adj ? 'Chênh lệch' : 'Tổng tiền';
+    const q = stockSearchKey($('stock-history-search').value);
+    const rows = window.historyData.filter(h => h.type === stockHistoryKind && inRange(h, 'import') &&
+      (!q || stockSearchKey([h.id,h.partner,...items(h).map(i=>i.name+' '+(i.code||''))].join(' ')).includes(q)));
     tb.innerHTML = !rows.length
-      ? `<tr><td colspan="5" class="text-center py-8 text-slate-400">${hasRange('import') ? 'Không có phiếu trong khoảng thời gian này' : 'Chưa có phiếu nhập kho nào'}</td></tr>`
+      ? `<tr><td colspan="5" class="text-center py-8 text-slate-400">${q || hasRange('import') ? 'Không có phiếu phù hợp với bộ lọc' : adj ? 'Chưa có phiếu điều chỉnh tồn kho' : 'Chưa có phiếu nhập từ thợ may'}</td></tr>`
       : grouped(rows, h => {
-        const a = `data-id="${E(h.id)}" data-ts="${num(h.timestamp)}"`, adj = h.type === 'ADJUST';
+        const a = `data-id="${E(h.id)}" data-ts="${num(h.timestamp)}"`;
         return `
           <tr ${a} class="${adj ? 'hover:bg-amber-50/50' : 'hover:bg-slate-50'} cursor-pointer">
             <td class="px-4 py-2">${idCell(h)}</td>
-            <td class="px-4 py-2">${adj ? `<span class="pd-tag">Điều chỉnh tồn</span> <span class="text-xs text-slate-500">${E(h.partner)}</span>` : `<span class="import-partner-name">${E(h.partner) || '—'}</span>`}</td>
+            <td class="px-4 py-2">${adj ? E(h.partner) || '—' : `<span class="import-partner-name">${E(h.partner) || '—'}</span>`}</td>
             <td class="px-4 py-2">${sumCell(h)}</td>
-            <td class="px-4 py-2 text-right pd-num">${adj ? '<span class="text-slate-300">—</span>' : `<div class="pd-sell">${money(h.total)}</div>`}</td>
+            <td class="px-4 py-2 text-right pd-num">${adj ? stockDelta(h) : `<div class="pd-sell">${money(h.total)}</div>`}</td>
             <td class="px-4 py-2 text-center">${actions(h)}</td>
           </tr>`;
       }, 5, 'phiếu');
-    reapplySearch('import');
+    tb.dispatchEvent(new Event('stock-filtered'));
   };
 
   window.renderExportHistory = function () {
@@ -9061,6 +9093,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     T.forEach(t => {
       const el = document.getElementById(t.id); if (!el || st[t.id]) return;
       t.page = 1; st[t.id] = t;
+      if (t.id === 'import-history-table-body') el.addEventListener('stock-filtered', () => { t.page = 1; });
       let q = 0;
       new MutationObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(() => apply(t)); }).observe(el, { childList: true });
       apply(t);
@@ -9418,7 +9451,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     const key=fold(q), out=[];
     (window.products||[]).forEach(p=>{if(fold([p.code,p.name,p.category].join(' ')).includes(key))out.push({tab:'products',title:p.name,sub:`${p.code||'Không mã'} · tồn ${p.stock}`});});
     (window.customers||[]).forEach(c=>{if(fold([c.name,c.phone,c.address].join(' ')).includes(key))out.push({tab:'customers',title:c.name,sub:'Khách hàng'});});
-    (window.historyData||[]).forEach(h=>{if(!h.upHidden&&fold([h.id,h.partner,(h.items||[]).map(i=>i.name).join(' ')].join(' ')).includes(key))out.push({tab:h.type==='EXPORT'?(h.paid?'export-history':'unpaid'):'import-history',title:h.id||'Giao dịch',sub:`${h.partner||''} · ${h.type==='EXPORT'?'Đơn bán':'Phiếu kho'}`});});
+    (window.historyData||[]).forEach(h=>{if(!h.upHidden&&fold([h.id,h.partner,(h.items||[]).map(i=>i.name).join(' ')].join(' ')).includes(key))out.push({tab:h.type==='EXPORT'?(h.paid?'export-history':'unpaid'):'import-history',kind:h.type,title:h.id||'Giao dịch',sub:`${h.partner||''} · ${h.type==='EXPORT'?'Đơn bán':h.type==='ADJUST'?'Điều chỉnh tồn kho':'Nhập từ thợ may'}`});});
     return out.slice(0,30);
   }
   function render(){
@@ -9429,7 +9462,14 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
       const r=rows[i]; switchTab(r.tab);
       if(r.tab==='products'){const f=document.getElementById('product-search'); if(f){f.value=q; f.dispatchEvent(new Event('input',{bubbles:true}));}}
       if(r.tab==='unpaid'){const f=document.getElementById('up-q'); if(f){f.value=q; f.dispatchEvent(new Event('input',{bubbles:true}));}}
-      const table=document.querySelector(`#tab-${r.tab} tbody`); if(table) table.querySelectorAll('tr').forEach(tr=>tr.hidden=!fold(tr.textContent).includes(fold(r.title)));
+      if(r.tab==='import-history'){
+        document.getElementById('stock-history-search').value=r.title;
+        const kind=r.kind==='ADJUST'?'ADJUST':'IMPORT';
+        document.querySelector(`#stock-history-tabs [data-kind="${kind}"]`).click();
+        document.querySelector('#tab-import-history [data-k="reset"]').click();
+      } else {
+        const table=document.querySelector(`#tab-${r.tab} tbody`); if(table) table.querySelectorAll('tr').forEach(tr=>tr.hidden=!fold(tr.textContent).includes(fold(r.title)));
+      }
       input.value=''; panel.hidden=true;
     }));
   }
