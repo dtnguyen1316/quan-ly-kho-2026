@@ -24,7 +24,8 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Prepare static site
         run: |
-          node scripts/copy-web.mjs
+          mkdir -p www
+          cp index.html www/index.html
           touch www/.nojekyll
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

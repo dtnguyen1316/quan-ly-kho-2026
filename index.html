@@ -10151,12 +10151,13 @@ html.dark .pos-line-total strong{color:#6ee7b7}
     const filtered=searched.filter(([,w])=>!activeGroup||w.group===activeGroup), names=Object.fromEntries(groups().map(g=>[g.id,g.name]));
     $('wm-count').textContent=`${entries.length} thợ`;
     $('wm-filters').innerHTML=[{id:'',name:'Tất cả'},...groups()].map(g=>`<button type="button" class="wm-filter" data-group="${E(g.id)}" aria-pressed="${activeGroup===g.id}">${E(g.name)} ${g.id?searched.filter(([,w])=>w.group===g.id).length:searched.length}</button>`).join('');
-    $('wm-list').innerHTML=filtered.length?filtered.map(([id,w],i)=>`<tr data-worker="${E(id)}"><td>${i+1}</td><td><div class="wm-person"><span class="wm-avatar" aria-hidden="true">${E((w.name.trim().split(/\s+/).pop()||'?').charAt(0).toUpperCase())}</span><span class="wm-name">${E(w.name)}</span></div></td><td><span class="wm-badge">${E(names[w.group]||'Chưa phân tổ')}</span></td><td style="font-weight:700;color:#b45309;white-space:nowrap" title="Tổng Toa CK chưa thanh toán, tất cả thời gian">${ckTotal(id,w)===null?'—':E(money(ckTotal(id,w)))}</td><td style="font-weight:700;color:#047857;white-space:nowrap" title="Tổng Tiền thợ chưa thanh toán, tất cả thời gian">${E(money(sumPayments(w)))}</td><td>${E(w.phone||'—')}</td><td><div class="wm-actions"><button type="button" data-wm="history" class="wm-action" title="Xem lịch sử" aria-label="Xem lịch sử ${E(w.name)}"><i class="fa-solid fa-receipt" aria-hidden="true"></i></button><button type="button" data-wm="edit" class="wm-action" title="Sửa" aria-label="Sửa ${E(w.name)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" data-wm="delete" class="wm-action delete" title="Xóa" aria-label="Xóa ${E(w.name)}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div></td></tr>`).join(''):'<tr><td colspan="7" style="text-align:center;padding:24px;color:#71817a">Không có thợ phù hợp.</td></tr>';
+    $('wm-list').innerHTML=filtered.length?filtered.map(([id,w],i)=>`<tr data-worker="${E(id)}"><td>${i+1}</td><td><div class="wm-person"><span class="wm-avatar" aria-hidden="true">${E((w.name.trim().split(/\s+/).pop()||'?').charAt(0).toUpperCase())}</span><span class="wm-name">${E(w.name)}</span></div></td><td><span class="wm-badge">${E(names[w.group]||'Chưa phân tổ')}</span></td><td style="font-weight:700;color:#b45309;white-space:nowrap" title="Tổng Toa CK chưa thanh toán, tất cả thời gian">${ckTotal(id,w)===null?'—':E(money(ckTotal(id,w)))}</td><td style="font-weight:700;color:#047857;white-space:nowrap" title="Tổng Tiền thợ chưa thanh toán, tất cả thời gian">${E(money(sumPayments(w)))}</td><td>${E(w.phone||'—')}</td><td><div class="wm-actions"><button type="button" data-wm="imports" class="wm-action" title="Lịch sử nhập kho" aria-haspopup="dialog" aria-label="Xem lịch sử nhập kho của ${E(w.name)}"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button><button type="button" data-wm="history" class="wm-action" title="Xem lịch sử" aria-label="Xem lịch sử ${E(w.name)}"><i class="fa-solid fa-receipt" aria-hidden="true"></i></button><button type="button" data-wm="edit" class="wm-action" title="Sửa" aria-label="Sửa ${E(w.name)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" data-wm="delete" class="wm-action delete" title="Xóa" aria-label="Xóa ${E(w.name)}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div></td></tr>`).join(''):'<tr><td colspan="7" style="text-align:center;padding:24px;color:#71817a">Không có thợ phù hợp.</td></tr>';
     const selected=$('wm-group').value;fillGroups(selected);
   };
   $('wm-filters').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(b){activeGroup=b.dataset.group;window.renderWorkerManager();}});
   $('wm-search').addEventListener('input',window.renderWorkerManager);$('wm-cancel').addEventListener('click',reset);
   $('wm-list').addEventListener('click',e=>{const b=e.target.closest('[data-wm]'),row=b&&b.closest('[data-worker]');if(!row||busy)return;const id=row.dataset.worker,w=window.payData?.workers?.[id];if(!w)return;
+    if(b.dataset.wm==='imports'){window.openWorkerImports(id);return;}
     if(b.dataset.wm==='history'){window.openWorkerHistory(id);return;}
     if(b.dataset.wm==='edit'){editing=id;$('wm-name').value=w.name||'';fillGroups(w.group||'');$('wm-phone').value=w.phone||'';$('wm-address').value=w.address||'';$('wm-note').value=w.note||'';$('wm-title').textContent='Sửa thông tin thợ';$('wm-save').textContent='Lưu thay đổi';$('wm-cancel').hidden=false;$('wm-name').focus();}
     else showConfirmModal('Xóa thợ "'+w.name+'"? Thợ còn khoản lương sẽ được giữ lại.',async()=>{if(busy)return;busy=true;try{await window.deleteWorkerProfile(id);if(editing===id)reset();showToast('Đã xóa thợ.');}catch(err){showToast(err.message||'Không xóa được thợ.','error');}finally{busy=false;}},'Xóa');
@@ -10236,12 +10237,46 @@ html.dark .pos-line-total strong{color:#6ee7b7}
   const norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');
   const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(Number(n)||0);
   const labels={add:'Thêm khoản',paid:'Đã thanh toán',deleted:'Đã xóa',edit:'Sửa khoản'};
+  function workerImports(id){
+    return (window.historyData||[]).filter(h=>h?.type==='IMPORT' && h.workerId!=null && String(h.workerId)===String(id))
+      .sort((a,b)=>(Number(b.timestamp)||0)-(Number(a.timestamp)||0));
+  }
+  window.openWorkerImports=function(id){
+    const worker=window.payData?.workers?.[id];
+    if(!worker)return;
+    const receipts=workerImports(id);
+    const dialog=document.createElement('dialog');
+    dialog.id='worker-imports';
+    dialog.setAttribute('aria-labelledby','worker-imports-title');
+    const number=n=>(Number(n)||0).toLocaleString('vi-VN');
+    let quantity=0, total=0;
+    const rows=receipts.map(h=>{
+      const items=Array.isArray(h.items)?h.items.filter(Boolean):[];
+      const qty=items.reduce((sum,item)=>sum+(Number(item.qty)||0),0);
+      quantity+=qty;
+      total+=Number(h.total)||0;
+      const date=h.timestamp?new Date(Number(h.timestamp)).toLocaleString('vi-VN'):h.date;
+      return `<details>
+        <summary><strong>${esc(h.id||'—')}</strong> · ${esc(date||'—')}
+          <span class="wi-totals"><span>${items.length} mặt hàng · ${number(qty)} sản phẩm</span><strong>${money(h.total)}</strong></span>
+        </summary>
+        ${items.map(item=>`<div class="wi-line"><span>${esc(item.name||item.id||'—')}<small>${number(item.qty)} × ${money(item.importPrice)}</small></span><strong>${money(item.qty*item.importPrice)}</strong></div>`).join('')||'<p>Không có chi tiết sản phẩm.</p>'}
+      </details>`;
+    }).join('');
+    dialog.innerHTML=`<header><h2 id="worker-imports-title">Lịch sử nhập kho · ${esc(worker.name)}</h2>
+      <button type="button" aria-label="Đóng" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+      ${rows?`<p class="wi-totals"><span>${receipts.length} phiếu · ${number(quantity)} sản phẩm</span><strong>${money(total)}</strong></p>${rows}`:'<p>Chưa có phiếu nhập kho gắn với thợ này.</p>'}`;
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  };
   window.openWorkerHistory=function(id){
     const data=window.payData||{},worker=data.workers?.[id];if(!worker){showToast('Không tìm thấy thợ.','error');return;}
     const key=norm(worker.name),workers=Object.values(data.workers||{}).filter(w=>norm(w?.name)===key),employees=Object.values(data.employees||{}).filter(e=>norm(e?.name)===key);
     const nameUnique=workers.length===1,ckUnique=nameUnique&&employees.length===1&&(!employees[0].workerId||String(employees[0].workerId)===String(id));
     const events=Object.values(data.history||{}).filter(h=>h&&['workers','employees'].includes(h.coll||'employees')&&((h.workerId&&String(h.workerId)===String(id))||(!h.workerId&&norm(h.empName)===key&&(h.coll==='workers'?nameUnique:ckUnique)))).map(h=>({time:Number(h.time)||0,type:h.coll==='workers'?'Tiền thợ':'Toa CK',description:labels[h.type]||'Thay đổi',amount:h.amount}));
-    (window.historyData||[]).filter(h=>h&&h.type==='IMPORT'&&h.workerId&&String(h.workerId)===String(id)).forEach(h=>events.push({time:Number(h.timestamp)||0,type:'Nhập kho',description:'Phiếu '+String(h.id||'—')+' · '+(h.items||[]).length+' mặt hàng',amount:h.total}));
+    workerImports(id).forEach(h=>events.push({time:Number(h.timestamp)||0,type:'Nhập kho',description:'Phiếu '+String(h.id||'—')+' · '+(h.items||[]).length+' mặt hàng',amount:h.total}));
     events.sort((a,b)=>b.time-a.time);
     const old=document.getElementById('worker-history-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='worker-history-modal';modal.style.cssText='position:fixed;inset:0;z-index:100;background:#0f172a80;display:flex;align-items:center;justify-content:center;padding:16px';
     modal.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="worker-history-title" style="background:white;width:min(100%,720px);max-height:85vh;overflow:auto;border-radius:16px;padding:22px"><div class="flex items-center justify-between gap-3"><h2 id="worker-history-title" class="font-bold text-lg text-slate-800">Lịch sử · ${esc(worker.name)}</h2><button type="button" data-close aria-label="Đóng" class="w-9 h-9 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><p class="text-xs text-slate-500 mt-2">Lịch sử ghi theo tên chỉ hiện khi có thể xác định duy nhất; phiếu nhập dùng mã thợ. Lịch sử dưới tên cũ có thể không xuất hiện.</p><div class="overflow-x-auto mt-4"><table style="width:100%;border-collapse:collapse;text-align:left;min-width:480px"><thead><tr class="bg-slate-50 text-slate-500 text-xs"><th class="p-2">Thời gian</th><th class="p-2">Loại</th><th class="p-2">Nội dung</th><th class="p-2 text-right">Số tiền</th></tr></thead><tbody>${events.length?events.map(e=>`<tr class="border-t border-slate-100"><td class="p-2 text-sm whitespace-nowrap">${e.time?esc(new Date(e.time).toLocaleString('vi-VN')):'—'}</td><td class="p-2 text-sm font-semibold">${esc(e.type)}</td><td class="p-2 text-sm">${esc(e.description)}</td><td class="p-2 text-sm font-semibold text-right whitespace-nowrap">${money(e.amount)}</td></tr>`).join(''):'<tr><td colspan="4" class="p-6 text-sm text-center text-slate-500">Chưa có lịch sử có thể liên kết.</td></tr>'}</tbody></table></div></div>`;
@@ -10250,6 +10285,24 @@ html.dark .pos-line-total strong{color:#6ee7b7}
 })();
 </script>
 <style id="group-color-styles">
+  .wm-actions .wm-action{flex-shrink:0}
+  #worker-imports{margin:auto;width:min(620px,94vw);max-height:85dvh;border:0;border-radius:16px;padding:0 18px 16px;background:var(--card,#fff);color:inherit;overflow:auto;overflow-wrap:anywhere;font-size:14px}
+  #worker-imports::backdrop{background:#0f172a80}
+  #worker-imports :is(header,.wi-totals,.wi-line){display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #worker-imports header{position:sticky;top:0;background:inherit;padding:10px 0;font-size:17px;font-weight:700}
+  #worker-imports button{flex:0 0 40px;height:40px;border-radius:10px}
+  #worker-imports p{padding:12px 8px;background:#08998112;border-radius:10px;margin-bottom:8px}
+  #worker-imports details{border-top:1px solid #94a3b844}
+  #worker-imports summary{cursor:pointer;padding:12px 6px}
+  #worker-imports :is(summary,button):hover{background:#08998112}
+  #worker-imports .wi-totals{flex-wrap:wrap;font-variant-numeric:tabular-nums}
+  #worker-imports summary .wi-totals{margin:4px 0 0 16px}
+  #worker-imports .wi-totals strong,#worker-imports summary::marker,.wm-action[data-wm="imports"]{color:#047857}
+  html.dark #worker-imports{background:#172b36;color:#edf5fa}
+  html.dark #worker-imports .wi-totals strong{color:#5eead4}
+  #worker-imports .wi-line{padding:8px;border-top:1px dashed #94a3b844}
+  #worker-imports .wi-line strong{white-space:nowrap}
+  #worker-imports small{display:block;opacity:.8;font-size:13px}
   .category-pair{display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap}.category-group-badge{display:inline-block;vertical-align:middle;border-radius:999px;padding:.2rem .45rem;font-size:.7rem;line-height:1;font-weight:700;white-space:nowrap}
   .group-color{background:var(--group-bg)!important;color:var(--group-fg)!important;border-color:var(--group-border)!important}
   .group-color[aria-pressed="true"],.group-color.bg-blue-600{background:var(--group-fg)!important;color:#fff!important;border-color:var(--group-fg)!important;box-shadow:0 0 0 2px var(--group-border)}
