@@ -9657,6 +9657,12 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   .wc-calc-actions{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem;flex-shrink:0}.wc-calc-actions .wc-total{margin:0;padding:.2rem .55rem;border-radius:7px;gap:.7rem;font-size:.9rem}.wc-calc-actions .wc-total strong{min-width:8ch;font-size:1.05rem}
   .wc-total strong{display:block!important;visibility:visible!important;opacity:1!important;margin-left:auto!important;min-width:8ch;text-align:right!important;font-size:1.35rem;color:var(--brand,#047857);font-variant-numeric:tabular-nums}
   .wc-history-row{border:1px solid var(--line-soft,#e7ecea);border-radius:10px;padding:.65rem .75rem}
+  .wc-calc-detail{margin-top:.45rem;border-top:1px solid var(--line-soft,#e7ecea);padding-top:.4rem}
+  .wc-calc-detail summary{cursor:pointer;color:var(--brand,#047857);font-size:.75rem;font-weight:650;min-height:32px;display:flex;align-items:center}
+  .wc-calc-detail summary:focus-visible{outline:2px solid var(--brand,#047857);outline-offset:2px;border-radius:4px}
+  .wc-detail-list{display:grid;gap:.35rem;margin-top:.3rem}
+  .wc-detail-line{display:flex;justify-content:space-between;align-items:center;gap:.75rem;border-radius:8px;background:var(--line-soft,#f1f5f3);padding:.45rem .55rem;font-size:.75rem}
+  .wc-detail-line>div{min-width:0}.wc-detail-line small{display:block;color:var(--muted,#64748b);font-size:.68rem;margin-top:.1rem}.wc-detail-line strong{white-space:nowrap;color:var(--brand,#047857);font-variant-numeric:tabular-nums}
   .wc-status{min-height:1.25rem}
   html.dark .wc-line input,html.dark .wc-layer input{background:#101816;color:#e6eeeb;border-color:#2c3b36}
   @media(max-width:640px){.wc-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45rem}.wc-line-name{grid-column:1/-1}.wc-amount{grid-column:1/-1;text-align:right}.wc-layer{align-items:flex-start;flex-direction:column}.wc-layer input{max-width:none}.wc-total strong{font-size:1.2rem}}
@@ -9792,7 +9798,23 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   function openWorkerOptions(show){workerOptions.classList.toggle('hidden',!show);workerSearch.setAttribute('aria-expanded',show?'true':'false');}
   function chooseWorker(id){const sel=$('wc-worker'),entry=workers().find(([k])=>k===id);if(!entry)return;sel.value=id;workerSearch.value=entry[1].name;openWorkerOptions(false);renderRecent();}
   window.refreshWageCalculatorWorkers=function(){const sel=$('wc-worker');if(!sel)return;const keep=sel.value,list=workers();sel.innerHTML='<option value="">-- Bắt buộc chọn thợ --</option>'+list.map(([id,w])=>`<option value="${esc(id)}">${esc(w.name)}</option>`).join('');if(list.some(([id])=>id===keep))sel.value=keep;else sel.value='';const chosen=list.find(([id])=>id===sel.value);if(document.activeElement!==workerSearch)workerSearch.value=chosen?chosen[1].name:'';renderWorkerOptions(workerSearch.value);renderRecent();};
-  function renderRecent(){const sel=$('wc-worker');if(!sel)return;const id=sel.value,entry=workers().find(([k])=>k===id),worker=entry&&entry[1];$('wc-recent-worker').textContent=worker?'Khoản đã cộng cho '+worker.name:'Chọn thợ để xem khoản đã lưu.';const recent=Object.entries(worker&&worker.payments||{}).filter(([,p])=>p&&p.source==='wage-calculator').sort((a,b)=>(Number(b[1].createdAt)||0)-(Number(a[1].createdAt)||0)).slice(0,10);const total=Object.values(worker&&worker.payments||{}).filter(p=>p&&p.source==='wage-calculator').reduce((n,p)=>n+(Number(p.amount)||0),0);$('wc-recent-total').textContent=money(total);$('wc-recent').innerHTML=recent.length?recent.map(([,p])=>`<article class="wc-history-row"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><b class="text-sm text-slate-800">${esc(p.calculation&&p.calculation.categoryName||p.note||'Tính công')}</b><small class="block text-xs text-slate-500 mt-1">${new Date(Number(p.createdAt)||Date.now()).toLocaleDateString('vi-VN')} · ${(p.calculation&&p.calculation.lines||[]).length} dòng có công</small></div><strong class="text-sm text-emerald-700 whitespace-nowrap">${money(p.amount)}</strong></div></article>`).join(''):'<p class="text-sm text-slate-500 py-3">Chưa có khoản tính công đã lưu cho thợ này.</p>';}
+  function renderRecent(){
+    const sel=$('wc-worker');if(!sel)return;
+    const id=sel.value,entry=workers().find(([k])=>k===id),worker=entry&&entry[1];
+    $('wc-recent-worker').textContent=worker?'Khoản đã cộng cho '+worker.name:'Chọn thợ để xem khoản đã lưu.';
+    const recent=Object.entries(worker&&worker.payments||{}).filter(([,p])=>p&&p.source==='wage-calculator').sort((a,b)=>(Number(b[1].createdAt)||0)-(Number(a[1].createdAt)||0)).slice(0,10);
+    const total=Object.values(worker&&worker.payments||{}).filter(p=>p&&p.source==='wage-calculator').reduce((n,p)=>n+(Number(p.amount)||0),0);
+    $('wc-recent-total').textContent=money(total);
+    $('wc-recent').innerHTML=recent.length?recent.map(([,p])=>{
+      const calculation=p.calculation||{},lines=Array.isArray(calculation.lines)?calculation.lines:[];
+      const details=lines.length?lines.map(line=>{
+        const quantity=Number(line.quantity)||0,layers=Number(line.layers)||0,unitPrice=Number(line.unitPrice)||0,amount=Number(line.amount)||0;
+        const formula=layers>0?quantity.toLocaleString('vi-VN')+' × '+layers.toLocaleString('vi-VN')+' lớp × '+money(unitPrice):quantity.toLocaleString('vi-VN')+' × '+money(unitPrice);
+        return '<div class="wc-detail-line"><div><b>'+esc(line.name||'Khoản công')+'</b><small>'+esc(line.group||'')+'</small><small>'+formula+'</small></div><strong>'+money(amount)+'</strong></div>';
+      }).join(''):'<p class="text-xs text-slate-500 py-2">Khoản tính này không có chi tiết từng dòng.</p>';
+      return '<article class="wc-history-row"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><b class="text-sm text-slate-800">'+esc(calculation.categoryName||p.note||'Tính công')+'</b><small class="block text-xs text-slate-500 mt-1">'+new Date(Number(p.createdAt)||Date.now()).toLocaleDateString('vi-VN')+' · '+lines.length+' dòng có công</small></div><strong class="text-sm text-emerald-700 whitespace-nowrap">'+money(p.amount)+'</strong></div><details class="wc-calc-detail"><summary>Xem chi tiết từng khoản tính</summary><div class="wc-detail-list">'+details+'</div></details></article>';
+    }).join(''):'<p class="text-sm text-slate-500 py-3">Chưa có khoản tính công đã lưu cho thợ này.</p>';
+  }
   $('wc-categories').addEventListener('click',e=>{const b=e.target.closest('[data-wc-cat]');if(!b)return;current=b.dataset.wcCat;renderForm();});
   $('wc-fields').addEventListener('input',e=>{const t=e.target,s=state(),c=cat();if(t.dataset.wcQty!==undefined)s.qty[t.dataset.wcQty]=t.value;else if(t.dataset.wcLayer!==undefined)s.layers[t.dataset.wcLayer]=t.value;else if(t.dataset.wcPrice!==undefined){const n=t.value===''?NaN:Number(t.value),k=t.dataset.wcPrice,[gi,ri]=k.split('_').map(Number),base=c.groups[gi].rows[ri][1];if(Number.isFinite(n)&&n>=0&&n!==base)(rates[c.id]||(rates[c.id]={}))[k]=n;else if(rates[c.id])delete rates[c.id][k];if(!Number.isFinite(n)||n<0)return;queueRatesSave();}updateTotal();});
   $('wc-fields').addEventListener('blur',e=>{const t=e.target;if(t.matches('[data-wc-price]')&&t.value===''){const [gi,ri]=t.dataset.wcPrice.split('_').map(Number);t.value=cat().groups[gi].rows[ri][1];}},true);
