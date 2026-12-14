@@ -650,7 +650,11 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
                                     <div id="import-suggestions-list" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
                                 </div>
-                                <button onclick="addImportItemFromSearch()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2"><i class="fa-solid fa-plus"></i> Thêm</button>
+                                <div class="flex gap-2 shrink-0">
+                                    <input type="file" id="receipt-file" accept=".json,application/json" hidden>
+                                    <button type="button" id="receipt-load" class="flex-1 border rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap" title="Chọn phiếu JSON đã tải từ Lịch sử nhập kho"><i class="fa-solid fa-file-import mr-1"></i> Nhập từ tệp</button>
+                                    <button onclick="addImportItemFromSearch()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2"><i class="fa-solid fa-plus"></i> Thêm</button>
+                                </div>
                             </div>
                         </div>
                         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -5572,6 +5576,68 @@ showToast('Đã xuất danh sách tồn kho gọn.');
 
         function clearImportList() { importCart = []; renderImportItems(); }
 
+        function stockRecordFile(h) {
+            const {id,type,timestamp,partner,workerId,fabric,total,items}=h;
+            return {format:'kho-stock-v1',id,type,timestamp,partner,workerId,fabric,total,items};
+        }
+
+        function readReceiptDraft(data, products) {
+            if (data?.format !== 'kho-stock-v1') throw Error('Hãy chọn tệp JSON tải từ Lịch sử nhập kho.');
+            if (data.type === 'ADJUST') throw Error('Phiếu điều chỉnh tồn chỉ dùng để đối chiếu. Hãy chọn phiếu nhập từ thợ may.');
+            if (data.type !== 'IMPORT' || !Array.isArray(data.items) || !data.items.length || data.items.length > products.length)
+                throw Error('Danh sách hàng trong phiếu không hợp lệ.');
+            const byId = new Map(products.map(p=>[String(p.id),p]));
+            const seen = new Set();
+            let total=0;
+            const lines=data.items.map((item,index)=>{
+                const id=item?.id, qty=item?.qty, price=item?.importPrice;
+                const p=typeof id==='string'||typeof id==='number' ? byId.get(String(id)) : null;
+                const prefix='Dòng '+(index+1)+' · ';
+                if (!p || (item.code && item.code!==p.code)) throw Error(prefix+'Không khớp sản phẩm trong kho.');
+                if (seen.has(p.id)) throw Error(prefix+'Sản phẩm bị lặp.');
+                seen.add(p.id);
+                if (!Number.isSafeInteger(qty) || qty<=0 || !Number.isFinite(price) || price<0 ||
+                    (total+=qty*price)>Number.MAX_SAFE_INTEGER || Number(p.stock||0)+qty>Number.MAX_SAFE_INTEGER)
+                    throw Error(prefix+'Số lượng hoặc giá nhập không hợp lệ.');
+                return {id:p.id,code:p.code,name:p.name,qty,importPrice:price};
+            });
+            if (data.fabric && (!Number.isFinite(data.fabric.qty) || data.fabric.qty<=0))
+                throw Error('Số lượng vải không hợp lệ.');
+            return lines;
+        }
+
+        const receiptFile=document.getElementById('receipt-file');
+        document.getElementById('receipt-load').onclick=()=>receiptFile.click();
+        receiptFile.onchange=async()=>{
+            const file=receiptFile.files[0];
+            receiptFile.value='';
+            if (!file) return;
+            try {
+                if (file.size>5*1024*1024) throw Error('Tệp vượt quá 5 MB.');
+                const data=JSON.parse(await file.text());
+                const lines=readReceiptDraft(data,window.products);
+                const supplier=document.getElementById('import-supplier'), tailor=document.getElementById('import-tailor-search');
+                const pick=document.getElementById('vt-pick'), use=document.getElementById('vt-use');
+                const worker=Array.from(supplier.options).find(o=>o.value && o.value===String(data.workerId));
+                const fabric=Array.from(pick.options).find(o=>!o.disabled && o.value===String(data.fabric?.id));
+                if ((importCart.length || use.value || tailor.value) &&
+                    !confirm('Thay nội dung phiếu đang soạn bằng '+lines.length+' mặt hàng từ tệp? Kho chưa thay đổi.')) return;
+                importCart=lines;
+                supplier.value=worker?.value||'';
+                tailor.value=worker?.text||'';
+                supplier.dispatchEvent(new Event('change',{bubbles:true}));
+                pick.value=fabric?.value||'';
+                use.value=fabric?data.fabric.qty:'';
+                selectedImportProduct=null;
+                document.getElementById('import-search-input').value='';
+                document.getElementById('import-suggestions-list').classList.add('hidden');
+                renderImportItems();
+                showToast('Đã nạp '+lines.length+' mặt hàng. Kiểm tra thợ và vải trước khi xác nhận nhập kho.');
+            } catch(error) {
+                showToast(error instanceof SyntaxError ? 'Tệp JSON không hợp lệ.' : error.message,'error');
+            }
+        };
+
         function processImport() {
             const tailorId = document.getElementById('import-supplier').value;
             const tailor = window.payData?.workers?.[tailorId];
@@ -7575,11 +7641,21 @@ html.dark .up-head{color:#94a3b8}
     makePDF(listPages(kind, hs), name);
   };
 
+  function downloadStockRecord(h) {
+    const data = stockRecordFile(h);
+    const a = document.createElement('a');
+    a.download = String(h.id).replace(/[^a-zA-Z0-9_-]/g,'_') + '.json';
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
   function actions(h) {
     const a = `data-id="${E(h.id)}" data-ts="${num(h.timestamp)}"`;
     const b = (act, cls, ic, t) => `<button type="button" data-act="${act}" ${a} class="${cls}" title="${t}" aria-label="${t}"><i class="fa-solid ${ic}"></i></button>`;
     const pay = h.type === 'EXPORT' && !window.orderHasNoPaymentControls(h) ? (h.paid ? b('pay', 'paidb', 'fa-circle-check', 'Đã thanh toán · bấm để hủy') : b('pay-debt', 'pay', 'fa-wallet', 'Thanh toán và trừ gối đầu') + b('pay', 'pay', 'fa-money-bill-wave', 'Thanh toán không trừ gối đầu')) : '';
-    return `<div class="pd-act">${b('view', 'v', 'fa-eye', 'Xem chi tiết')}${b('pdf', 'p', 'fa-file-pdf', 'Tải PDF')}${h.type === 'EXPORT' ? pay + b('edit', 'e', 'fa-pen-to-square', 'Sửa đơn') : ''}${h.type === 'IMPORT' ? b('edit', 'e', 'fa-pen-to-square', 'Sửa phiếu nhập') : ''}${h.type === 'ADJUST' ? '' : b('del', 'd', 'fa-trash', 'Xóa')}</div>`;
+    return `<div class="pd-act">${b('view', 'v', 'fa-eye', 'Xem chi tiết')}${b('pdf', 'p', 'fa-file-pdf', 'Tải PDF')}${h.type === 'EXPORT' ? '' : b('receipt-json', 'v', 'fa-download', 'Tải dữ liệu JSON')}${h.type === 'EXPORT' ? pay + b('edit', 'e', 'fa-pen-to-square', 'Sửa đơn') : ''}${h.type === 'IMPORT' ? b('edit', 'e', 'fa-pen-to-square', 'Sửa phiếu nhập') : ''}${h.type === 'ADJUST' ? '' : b('del', 'd', 'fa-trash', 'Xóa')}</div>`;
   }
 
   /* ---- Hiển thị gọn: gom theo ngày, mỗi dòng 2 tầng ---- */
@@ -7623,6 +7699,7 @@ html.dark .up-head{color:#94a3b8}
       if (act === 'edit') { const x = findTx(id, ts); return x && x.type === 'IMPORT' ? window.editImport(id, ts) : window.editOrder(id, ts); }
       if (act === 'pay' || act === 'pay-debt') return window.toggleOrderPaid(id, ts, act === 'pay-debt');
       const h = findTx(id, ts); if (!h) return;
+      if (act === 'receipt-json') return downloadStockRecord(h);
       if (act === 'pdf') window.downloadPDF(h); else openDetail(h);
     });
   }
@@ -8018,6 +8095,8 @@ html.dark .pd-gain{color:#34d399}html.dark .pd-gain.neg{color:#fb7185}
 .pd-bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
 .pd-st{font-size:12px;font-weight:600;color:var(--c);white-space:nowrap}
 .pd-act{display:inline-flex;gap:.4rem}
+#import-history-table-body .pd-act{flex-wrap:wrap;justify-content:center}
+#receipt-load{min-height:42px;color:var(--brand,#00766a)}
 .up-acts .up-btn.pay{width:2rem;min-width:2rem;padding:0;font-size:13px}
 .pd-act button{width:32px;height:32px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
 .pd-act button.e:hover{color:var(--brand);border-color:var(--brand);background:rgba(4,120,87,.06)}
