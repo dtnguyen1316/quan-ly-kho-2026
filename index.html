@@ -282,6 +282,49 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
 #revenue-date-box input:focus{box-shadow:0 0 0 2px rgba(255,255,255,.45)}
 #revenue-date-box span{color:#fff}
 </style>
+<style id="overview-design">
+  #cr-pane-filter .cr-trend, #cr-pane-filter .cr-ranks > * {
+    min-width:0; background:var(--surface,#fff); color:var(--ink,#132f3d);
+    border:1px solid var(--line,#dce6eb); border-radius:14px; padding:16px; box-shadow:none;
+    font-variant-numeric:tabular-nums;
+  }
+  .cr-trend-head,.cr-comparison,.cr-rank-head {
+    display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; justify-content:space-between;
+  }
+  .cr-comparison {justify-content:start; color:var(--muted,#526677); font-size:12px}
+  #cr-cmp-val {font-size:16px; letter-spacing:-.02em}
+  #cr-cmp-prev {border-inline-start:1px solid var(--line); padding-inline-start:10px}
+  .cr-ranks {display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
+  #cr-chart .h-3 {height:auto; min-height:1rem}
+  #cr-chart > div {padding-bottom:2px}
+  #cr-best,#cr-share {display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:10px}
+  .cr-rank-line,.cr-empty {grid-column:1/-1}
+  @supports(grid-template-columns:subgrid){
+    #cr-pane-filter .cr-rank-line {grid-template-columns:subgrid}
+  }
+  #cr-pane-filter .cr-ranks h3,#cr-pane-filter #cr-chart-title {font-size:16px; font-weight:700; letter-spacing:-.025em}
+  .cr-rank-head {min-height:36px; margin-bottom:8px}
+  .cr-rank-head select {background:var(--tint,#e6f6f2); color:var(--action,#006b60); border-radius:8px; padding:7px; font-size:13px; font-weight:600}
+  .cr-rank-line {display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center;
+    font-size:13px; padding:9px 0; border-top:1px solid var(--line-soft,#e6ecef); overflow-wrap:anywhere}
+  .cr-rank-line b {font-weight:600}
+  .cr-rank-line strong {text-align:right; font-weight:700}
+  .cr-rank-line small {font-size:12px; text-align:right; min-width:62px; color:var(--muted,#526677)}
+  .cr-rank-line .cr-short {color:var(--due,#af480b); font-weight:700}
+  .cr-rank-line b::after {content:""; display:block; height:4px; margin-top:5px; border-radius:3px;
+    background:linear-gradient(to right,var(--bar) var(--share),var(--line-soft,#e6ecef) var(--share))}
+  #cr-best {--bar:var(--action,#007d70)}
+  #cr-share {--bar:#668acf}
+  .cr-empty {color:var(--muted,#526677); padding:24px 0; font-size:13px; text-align:center}
+  @media(min-width:960px){.cr-ranks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:540px){
+    #cr-best,#cr-share {grid-template-columns:minmax(0,1fr) auto}
+    #cr-pane-filter .cr-ranks > *,#cr-pane-filter .cr-trend {padding:12px}
+    .cr-rank-line {grid-template-columns:minmax(0,1fr) auto; gap:2px 8px}
+    .cr-rank-line b {grid-row:span 2}
+    #cr-cmp-prev {flex-basis:100%; padding:0; border:0}
+  }
+</style>
 </head>
 <body class="bg-slate-100 text-slate-800 flex overflow-hidden">
 
@@ -2702,23 +2745,33 @@ function restoreFile(inp){
                         <input type="search" aria-label="Tìm khách hàng trong báo cáo" id="cr-search" oninput="renderCustomerRevenue()" placeholder="Tìm khách hàng..." class="ml-auto w-40 max-w-full bg-white border border-slate-200 rounded-md px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
 
-                    <!-- biểu đồ -->
-                    <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
-                        <h3 id="cr-chart-title" class="text-xs font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-chart-column text-blue-600"></i> <span></span></h3>
+                    <div class="cr-trend bg-white rounded-lg border border-slate-200 shadow-sm p-4">
+                        <div class="cr-trend-head">
+                            <h3 id="cr-chart-title" class="text-xs font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-chart-column text-blue-600"></i> <span></span></h3>
+                            <div class="cr-comparison">
+                                <strong id="cr-cmp-val">—</strong>
+                                <span id="cr-cmp-title"></span>
+                                <span id="cr-cmp-prev"></span>
+                            </div>
+                        </div>
                         <div id="cr-chart" tabindex="0" role="group" aria-labelledby="cr-chart-title" class="mt-3 overflow-x-auto"></div>
                     </div>
 
-                    <!-- so sánh + tỷ trọng -->
-                    <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
-                        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
-                            <p id="cr-cmp-title" class="text-xs text-slate-500">So với kỳ trước</p>
-                            <p id="cr-cmp-val" class="text-2xl font-bold mt-2">—</p>
-                            <p id="cr-cmp-prev" class="text-[11px] text-slate-500 mt-1"></p>
-                        </div>
-                        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
-                            <p id="cr-share-title" class="text-xs text-slate-500 mb-2">Tỷ trọng top khách</p>
-                            <div id="cr-share" class="space-y-1.5"></div>
-                        </div>
+                    <div class="cr-ranks">
+                        <section aria-labelledby="cr-best-title">
+                            <div class="cr-rank-head">
+                                <h3 id="cr-best-title">Sản phẩm bán chạy</h3>
+                                <select id="cr-best-mode" aria-label="Xếp hạng sản phẩm theo" onchange="renderCustomerRevenue()">
+                                    <option value="qty">Số lượng</option>
+                                    <option value="amount">Tiền hàng</option>
+                                </select>
+                            </div>
+                            <div id="cr-best"></div>
+                        </section>
+                        <section aria-labelledby="cr-share-title">
+                            <div class="cr-rank-head"><h3 id="cr-share-title">Khách mua nhiều</h3><small>Sau thuế</small></div>
+                            <div id="cr-share"></div>
+                        </section>
                     </div>
 
                     <!-- chi tiết -->
@@ -6361,6 +6414,37 @@ showToast('Đã xuất danh sách tồn kho gọn.');
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  function collectSoldItems(rows, order) {
+    if (order.adjust || !Array.isArray(order.items)) return;
+    for (const item of order.items) {
+      if (!item || !(Number(item.qty) > 0)) continue;
+      const key = item.id != null ? 'id:' + item.id : 'name:' + item.name;
+      const row = rows.get(key) || {id:item.id, name:item.name || item.code || 'Không rõ tên', qty:0, amount:0};
+      row.qty += Number(item.qty);
+      row.amount += Number(item.qty) * (Number(item.price) || 0);
+      rows.set(key, row);
+    }
+  }
+
+  function rankLine(name, share, amount, note, warn = false) {
+    const width = Math.min(100, Math.max(0, share || 0));
+    return `<div class="cr-rank-line"><b style="--share:${width}%">${esc(name)}</b>
+      <strong>${esc(amount)}</strong><small class="${warn ? 'cr-short' : ''}">${esc(note)}</small></div>`;
+  }
+
+  function showBestSellers(rows) {
+    const mode = $('cr-best-mode').value;
+    const top = [...rows.values()].sort((a,b) => b[mode] - a[mode] || byName(a,b)).slice(0,10);
+    const products = new Map((window.products || []).map(p => [String(p.id),p]));
+    $('cr-best').innerHTML = top.map(r => {
+      const product = r.id == null ? null : products.get(String(r.id));
+      const stock = product ? Number(product.stock) || 0 : null;
+      const value = mode === 'qty' ? r.qty.toLocaleString('vi-VN') + ' sp' : formatVND(r.amount);
+      const note = !product ? 'Tồn —' : stock === 0 ? 'Hết hàng' : 'Tồn ' + stock.toLocaleString('vi-VN');
+      return rankLine(r.name, r[mode] / (top[0][mode] || 1) * 100, value, note, product && stock <= minStockOf(product));
+    }).join('') || '<p class="cr-empty">Chưa có chi tiết sản phẩm bán trong kỳ này.</p>';
+  }
+
   window.renderCustomerRevenue = function () {
     if (!$('cr-year')) return;
     const years = crFillYears();
@@ -6402,6 +6486,7 @@ showToast('Đã xuất danh sách tồn kho gọn.');
     const nb = CR.mode === 'year' ? 12 : CR.mode === 'week' ? 7 : rMonthly ? (rLast.getFullYear() - chartFrom.getFullYear()) * 12 + rLast.getMonth() - chartFrom.getMonth() + 1 : rDays;
     const bIdx = d => CR.mode === 'year' ? d.getMonth() : CR.mode === 'week' || CR.mode === 'range' ? (rMonthly ? (d.getFullYear() - chartFrom.getFullYear()) * 12 + d.getMonth() - chartFrom.getMonth() : Math.floor((d - chartFrom) / 864e5)) : d.getDate() - 1;
     const buckets = new Array(nb).fill(0);
+    const soldItems = new Map();
     /* Doanh thu dùng để so sánh = doanh thu SAU KHI TRỪ THUẾ:
        - đơn đã áp thuế khi tạo: trừ đúng tiền thuế ghi trên đơn
        - đơn khác của khách chịu thuế: trừ theo tỉ lệ ở Cấu hình thuế */
@@ -6417,7 +6502,8 @@ showToast('Đã xuất danh sách tồn kho gọn.');
       if (inRange(d, P.pFrom, P.pTo)) prevRev += t;
       if (inRange(d, chartFrom, chartTo)) buckets[bIdx(d)] += t;
       if (inRange(d, P.from, P.to)) {
-        if (!o.adjust) { gr.n++; totalN++; }
+      if (!o.adjust) { gr.n++; totalN++; }
+      collectSoldItems(soldItems, o);
         const qy = orderQty(o);
         gr.rev += t; gr.gross += tg; totalGross += tg; gr.profit += calcOrderProfit(o).profit; gr.qty += qy; totalRev += t; totalQty += qy;
         gr.orders.push({ d, id: o.id, t, adjust: !!o.adjust });
@@ -6482,8 +6568,10 @@ showToast('Đã xuất danh sách tồn kho gọn.');
     // tỷ trọng top khách
     const ranked = buyers.slice().sort((a, b) => b.rev - a.rev);
     const pctOf = r => totalRev ? r.rev / totalRev * 100 : 0;
-    $('cr-share-title').innerText = 'Tỷ trọng top khách · ' + lab;
-    $('cr-share').innerHTML = ranked.length ? ranked.slice(0, 8).map(r => `<div class="flex items-center gap-2 text-[11px]"><span class="w-24 truncate text-slate-700">${esc(r.name)}</span><div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-green-600 rounded-full" style="width:${Math.max(pctOf(r), 1).toFixed(1)}%"></div></div><span class="w-11 text-right text-slate-500">${pctText(pctOf(r))}</span></div>`).join('') : '<p class="text-xs text-slate-400 py-2">Chưa có dữ liệu</p>';
+    showBestSellers(soldItems);
+    $('cr-share').innerHTML = ranked.slice(0,10).map(r =>
+      rankLine(r.name, pctOf(r), formatVND(r.rev), pctText(pctOf(r)))
+    ).join('') || '<p class="cr-empty">Chưa có khách mua trong kỳ này.</p>';
 
     // bảng chi tiết
     const rows = ranked.concat(adjRows).filter(r => !q || r.name.toLowerCase().includes(q));
