@@ -40,11 +40,11 @@ test('Profit uses final stock units once and charges fabric once across products
   assert.equal(rate.sheet,'Trai');
   const lines=[{rate,qty:1100,occurrences:2},{rate,qty:1200}];
   assert.deepEqual(estimate(lines,10,23000),{
-    qty:2300,length:980,fabricCost:22540000,revenue:46000000,sew:19550000,cost:42090000,profit:3910000,perUnit:1700
+    qty:2300,length:980,fabricCost:22540000,revenue:48300000,sew:19550000,cost:42090000,profit:6210000,perUnit:2700
   });
-  assert.equal(estimate(lines,0,23000).profit,26450000);
+  assert.equal(estimate(lines,0,23000).profit,28750000);
   assert.equal(estimate(lines,1.25,20000).fabricCost,2450000);
-  assert.equal(estimate(lines,15,23000).profit,-7360000);
+  assert.equal(estimate(lines,15,23000).profit,-5060000);
 });
 
 test('Profit uses sheet overrides and leaves missing rates for review',()=>{
@@ -52,8 +52,23 @@ test('Profit uses sheet overrides and leaves missing rates for review',()=>{
   assert.equal(estimate([{qty:1,rate:matchPrice('TRAI TN0',custom)}],0,23000).profit,16000);
   assert.equal(matchPrice('GÁI LCT10',choices).key,'L10');
   assert.equal(matchPrice('GÁI NÚT QDTN3',choices).key,'DNT3');
-  assert.equal(matchPrice('GÁI ĐÙI TN16',choices).price,50000);
+  assert.equal(matchPrice('GÁI ĐÙI TN16',choices).price,51000);
   assert.equal(matchPrice('TRAI LTN1',choices),undefined);
   assert.equal(estimate([{qty:1,rate:matchPrice('Không rõ',choices)}],1,23000),null);
   assert.equal(estimate([{qty:1,rate:choices[0]}],1,NaN),null);
+});
+
+test('Giá bán cũ tăng một lần, giữ chi phí và giá sửa sau đó',()=>{
+  const upgrade = new Function('window',html.split('window.upgradeProfitPrices =')[1].split('</script>')[0]
+    .replace('function(data, state)', 'return function(data, state)'))({});
+  const state=Object.fromEntries(Object.keys(data).map(k=>[k,{p:{0:'26000'},c:{0:'8000'}}]));
+  upgrade(data,state);
+  for(const k of Object.keys(data)){
+    assert.equal(state[k].p[0],'27000');
+    assert.equal(state[k].c[0],'8000');
+  }
+  state.Trai.p[0]='31000';
+  upgrade(data,state);
+  assert.equal(state.Trai.p[0],'31000');
+  assert.equal(state['Gái ko nút'].p[0],'27000');
 });
