@@ -2,6 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const html = require('node:fs').readFileSync('index.html','utf8');
 const section = (a,b) => html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const receiptEditPlan=new Function('const num=v=>Number(v)||0;'+section('function receiptEditPlan(', 'const fmt=n=>n.toLocaleString')+'return receiptEditPlan;')();
+test('Receipt edits preserve repeated rows, apply stock differences and transfer fabric use',()=>{
+  const products=[{id:'p',stock:150,importPrice:4},{id:'a',stock:20},{id:'b',stock:30}];
+  const h={items:[{id:'p',qty:110,importPrice:4,prevImportPrice:2},{id:'p',qty:10,importPrice:4}],fabric:{id:'a',qty:4}};
+  const rows=[{id:'p',qty:60,occurrences:2,importPrice:5},{id:'p',qty:10,occurrences:1,importPrice:7}];
+  const plan=receiptEditPlan(h,rows,products,{id:'b',qty:6});
+  assert.equal(plan.total,670);
+  assert.equal(plan.totalQty,130);
+  assert.deepEqual(plan.items.map(x=>[x.qty,x.prevImportPrice]),[[120,2],[10,5]]);
+  assert.deepEqual(plan.updates.map(x=>x.patch.stock),[160,24,24]);
+  assert.equal(plan.updates[0].patch.importPrice,7);
+  assert.throws(()=>receiptEditPlan(h,rows,products,{id:'b',qty:31}),/Không đủ/);
+  assert.throws(()=>receiptEditPlan(h,[{...rows[0],occurrences:0}],products));
+  assert.throws(()=>receiptEditPlan(h,rows,[{id:'p',stock:1,importPrice:4}],null),/Không tìm thấy/);
+  assert.throws(()=>receiptEditPlan(h,[rows[1]],[{id:'p',stock:1},...products.slice(1)],null),/Không đủ/);
+  assert.deepEqual(products.map(p=>p.stock),[150,20,30]);
+});
 const build = new Function('setTimeout','document','window','showToast','confirm','renderImportItems', 'let importCart=[], selectedImportProduct=null;'+
   section('function stockRecordFile(', 'function processImport(')+
   section('function downloadStockRecord(', 'function actions(')+
@@ -127,6 +144,7 @@ test('One receipt links both tailors and only adjusts inventory once',async()=>{
     const isFab=p=>p.id==='f', generateTransactionId=()=>String(window.historyData.length);
     const showToast=()=>{},renderImportItems=()=>{},renderProducts=()=>{};
     window.fabricAdd=(id,d)=>prod(id).stock+=d;
+    window.importSewingShares=cart=>cart.map(i=>i.occurrences);
     ${section('function stockRecordFile(', 'function suggestReceiptProduct(')}
     ${section('function processImport(', '</script>')}
     window.processImport=processImport;
@@ -152,19 +170,13 @@ test('One receipt links both tailors and only adjusts inventory once',async()=>{
   assert.equal(state.historyData.length,0);
   await app.submit(0,'b',1,false,'');
   assert.equal(saved.length,0);
-  get('import-cut').value='cut1';
-  state.validateCutReceipt=()=>false;
-  await app.submit(0,'b');
-  assert.equal(state.historyData.length,0);
-  assert.equal(state.products[0].stock,10);
-  state.validateCutReceipt=(id,a,b,total)=>id==='cut1'&&a==='a'&&b==='b'&&total===3;
   await app.submit(0,'b');
   assert.deepEqual(saved,[[13,8]]);
   const h=state.historyData[0];
-  assert.equal(h.cutId,'cut1');
+  assert.equal(h.cutId,undefined);
+  assert.deepEqual(h.sewingSplit,[1]);
   assert.equal(app.stockRecordFile(h).cutType,'small');
   assert.equal(get('import-cut-type').value,'');
-  assert.equal(get('import-cut').value,'');
   assert.equal(h.partner,'An + Bình');
   assert.equal(h.total,12);
   assert.equal(app.stockRecordFile(h).secondWorkerId,'b');
