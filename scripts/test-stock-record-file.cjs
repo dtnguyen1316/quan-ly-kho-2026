@@ -60,7 +60,7 @@ test('Review mismatched receipt IDs and codes before using local product IDs',()
   const result=readReceiptDraft(data,products,choices);
   assert.deepEqual(result.lines,[{id:'a',name:'TRAI SN3',code:'trai sn3',qty:1090,importPrice:0}]);
   assert.throws(()=>readReceiptDraft(data,[products[1]],choices),/Không khớp/);
-  assert.throws(()=>readReceiptDraft({...data,items:[item,item]},products,new Map([[0,'a'],[1,'a']])),/lặp/);
+  assert.deepEqual(readReceiptDraft({...data,items:[item,{...item,qty:250}]},products,new Map([[0,'a'],[1,'a']])).lines.map(i=>i.qty),[1090,250]);
   assert.equal(readReceiptDraft({...data,format:'kho-stock-v1',items:[{...item,id:'a',code:'other'}]},products).pending.length,1);
   assert.equal(products[0].stock,7);
 });
@@ -132,8 +132,10 @@ test('One receipt links both tailors and only adjusts inventory once',async()=>{
     window.processImport=processImport;
     ${section('const original = window.processImport;', 'tab(0); window.renderFabrics()')}
     ${section('function workerImports(id)', 'window.openWorkerImports=')}
-    return {workerImports,stockRecordFile,draft:()=>importCart,submit(q,second,occurrences=1){
+    return {workerImports,stockRecordFile,draft:()=>importCart,submit(q,second,occurrences=1,repeat=false,type='small'){
+      $('import-cut-type').value=type;
       importCart=[{id:'p',qty:3,importPrice:4,occurrences}];
+      if(repeat)importCart.push({...importCart[0],qty:7,occurrences:1});
       $('vt-use').valueAsNumber=q;
       $('import-second-worker').value=second;
       return window.processImport();
@@ -148,6 +150,8 @@ test('One receipt links both tailors and only adjusts inventory once',async()=>{
   get('import-second-search').value='';
   assert.deepEqual(saved,[]);
   assert.equal(state.historyData.length,0);
+  await app.submit(0,'b',1,false,'');
+  assert.equal(saved.length,0);
   get('import-cut').value='cut1';
   state.validateCutReceipt=()=>false;
   await app.submit(0,'b');
@@ -158,6 +162,8 @@ test('One receipt links both tailors and only adjusts inventory once',async()=>{
   assert.deepEqual(saved,[[13,8]]);
   const h=state.historyData[0];
   assert.equal(h.cutId,'cut1');
+  assert.equal(app.stockRecordFile(h).cutType,'small');
+  assert.equal(get('import-cut-type').value,'');
   assert.equal(get('import-cut').value,'');
   assert.equal(h.partner,'An + Bình');
   assert.equal(h.total,12);
@@ -187,6 +193,12 @@ test('One receipt links both tailors and only adjusts inventory once',async()=>{
   assert.equal(get('tab-import').inert,false);
   assert.equal(app.draft()[0].qty,3);
   assert.equal(get('import-second-worker').value,'b');
+  pending=null;
+  const before=state.products[0].stock;
+  await app.submit(0,'',2,true);
+  assert.deepEqual(state.historyData[0].items.map(i=>i.qty),[6,7]);
+  assert.equal(state.historyData[0].total,52);
+  assert.equal(state.products[0].stock,before+13);
 });
 test('Product imports match exact IDs, sum repeated lines and open the original receipt',()=>{
   const product={id:1,name:'L1',code:'SP1'};

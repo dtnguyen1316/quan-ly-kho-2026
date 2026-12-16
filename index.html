@@ -3689,7 +3689,7 @@ function restoreFile(inp){
                 const codes = new Set(name === 'products' ? rows.map(p => String(p.code).trim().toLowerCase()) : []);
                 for (const op of plan[name]) {
                     const before = prev[name]?.get(op.k);
-                    if(name==='history' && before && JSON.parse(before).wageRecord)
+                    if(name==='history' && before && (JSON.parse(before).wageRecord||JSON.parse(before).cutWageRecord))
                         throw Error('Phiếu đã ghi tiền công.');
                     if (op.t === 'add') {
                         if (server.has(op.k)) throw new Error('Bản ghi đã tồn tại: ' + op.k);
@@ -3868,10 +3868,29 @@ function restoreFile(inp){
             return {...store,history:history.map(h=>h===source?{...h,wageRecord:{time,paymentId,parts}}:h),
                 luong:{...store.luong,workers,history:logs}};
         }
-        function reverseReceiptWages(store, receipt, time) {
+        function addReceiptCut(store,receipt,draft,time,paymentId){
+            const history=asArr(store.history);
+            const source=history.find(h=>h.type==='IMPORT'&&keyHist(h)===keyHist(receipt));
+            if(!source||source.cutWageRecord||canon(source)!==canon(receipt))
+                throw Error('Phiếu đã thay đổi hoặc đã ghi công cắt. Mở lại phiếu để kiểm tra.');
+            const luong=store.luong,worker=luong?.workers?.[draft.workerId];
+            if(!worker||worker.group!=='cut'||worker.name!==draft.workerName||worker.payments?.[paymentId])
+                throw Error('Thông tin thợ cắt đã thay đổi.');
+            const part=window.receiptCutPart(source,asArr(store.products),draft,luong.meta?.wageCalculatorRates);
+            if(canon(part)!==canon(draft.preview))throw Error('Đơn giá hoặc chi tiết đã thay đổi. Mở lại phiếu để kiểm tra.');
+            const categoryName='Tiền Cắt · '+source.id;
+            const payment={amount:part.amount,createdAt:source.timestamp,note:categoryName,source:'wage-calculator',
+                receiptId:source.id,calculation:{categoryId:'cat',categoryName,lines:part.lines}};
+            const workers={...luong.workers,[draft.workerId]:{...worker,payments:{...worker.payments,[paymentId]:payment}}};
+            const logs={...luong.history,[paymentId+'_0']:{type:'add',coll:'workers',workerId:draft.workerId,
+                empName:worker.name,amount:part.amount,pid:paymentId,time}};
+            const cutWageRecord={time,paymentId,parts:[part]};
+            return {...store,history:history.map(h=>h===source?{...h,cutWageRecord}:h),luong:{...luong,workers,history:logs}};
+        }
+        function reverseReceiptWages(store, receipt, time,field='wageRecord') {
             const history=asArr(store.history), source=history.find(h=>keyHist(h)===keyHist(receipt));
-            if(!source?.wageRecord || canon(source)!==canon(receipt)) throw Error('Phiếu đã thay đổi.');
-            const {paymentId,parts}=source.wageRecord;
+            if(!source?.[field] || canon(source)!==canon(receipt)) throw Error('Phiếu đã thay đổi.');
+            const {paymentId,parts}=source[field];
             const workers={...store.luong.workers}, logs={...store.luong.history};
             parts.forEach((part,i)=>{
                 const pid=i ? paymentId+'_'+i : paymentId;
@@ -3884,17 +3903,23 @@ function restoreFile(inp){
                 logs[paymentId+'_reverse_'+i]={type:'deleted',coll:'workers',empName:worker.name,amount:part.amount,pid,time};
             });
             const updated={...source};
-            delete updated.wageRecord;
+            delete updated[field];
             return {...store,history:history.map(h=>h===source?updated:h),luong:{...store.luong,workers,history:logs}};
         }
-        window.postReceiptWages = async (receipt,parts)=>{
+        window.postReceiptWages = async (receipt,parts,kind='may')=>{
             if(!window.cloudConnected)throw Error('Mất kết nối, chưa ghi công.');
             const paymentId=push(ref(database,'kho_hang/luong/history')).key,time=Date.now();
-            const run=saveChain.then(()=>transactWarehouse(current=>parts===null
-                ? reverseReceiptWages(current,receipt,time)
-                : addReceiptWages(current,receipt,parts,time,paymentId)));
+            let updated;
+            const cut=kind==='cat';
+            const run=saveChain.then(()=>transactWarehouse(current=>{
+                const next=parts===null?reverseReceiptWages(current,receipt,time,cut?'cutWageRecord':'wageRecord')
+                    :cut?addReceiptCut(current,receipt,parts,time,paymentId):addReceiptWages(current,receipt,parts,time,paymentId);
+                updated=next.history.find(h=>keyHist(h)===keyHist(receipt));
+                return next;
+            }));
             saveChain=run.catch(()=>{});
-            return run;
+            await run;
+            return updated;
         };
         const settlingToa=new Set();
         async function commitToa(keys,merge){
@@ -5231,15 +5256,11 @@ function getVisibleCategoryChoices() {
         function deleteTransaction(id, ts) {
             const found = window.historyData[findTransactionIndex(id, ts)];
             if (!found) { showToast('Không tìm thấy giao dịch.', 'error'); return; }
-            if (found.wageRecord) { showToast('Phiếu đã ghi tiền công. Hãy đối soát tiền công trước khi xóa.', 'error'); return; }
+            if (found.wageRecord||found.cutWageRecord) { showToast('Phiếu đã ghi tiền công. Hãy đối soát tiền công trước khi xóa.', 'error'); return; }
             if (found.type === 'ADJUST') { showToast('Phiếu điều chỉnh tồn kho chỉ để tra cứu, không thể xóa.', 'error'); return; }
 
             if (found.type === 'IMPORT') {
-                const short = [];
-                found.items.forEach(ci => {
-                    const prod = window.products.find(p => String(p.id) === String(ci.id));
-                    if (prod && (Number(prod.stock) || 0) < ci.qty) short.push(`${prod.name} (tồn ${Number(prod.stock) || 0}, phiếu nhập ${ci.qty})`);
-                });
+                const short=importShortages(found.items);
                 if (short.length > 0) {
                     showToast('Không thể xóa phiếu nhập vì hàng đã được bán/xuất bớt: ' + short.join('; '), 'error');
                     return;
@@ -5250,7 +5271,11 @@ function getVisibleCategoryChoices() {
                 const idx = findTransactionIndex(id, ts);
                 if (idx === -1) return;
                 const item = window.historyData[idx];
-                item.items.forEach(ci => {
+                if(item.wageRecord||item.cutWageRecord||(item.type==='IMPORT'&&importShortages(item.items).length)){
+                    showToast('Phiếu đã có tiền công hoặc không đủ tồn để xóa.', 'error');return;
+                }
+                const undoLines=item.type==='IMPORT'?[...item.items].reverse():item.items;
+                undoLines.forEach(ci => {
                     const prod = window.products.find(p => String(p.id) === String(ci.id));
                     if (!prod) return;
                     if (item.type === 'EXPORT') {
@@ -6076,9 +6101,7 @@ showToast('Đã xuất danh sách tồn kho gọn.');
 
         function addImportItemFromSearch() {
             if (!selectedImportProduct) return;
-            const existing = importCart.find(i => String(i.id) === String(selectedImportProduct.id));
-            if (existing) existing.qty += getBulkQty();
-            else importCart.push({ id: selectedImportProduct.id, code: selectedImportProduct.code, name: selectedImportProduct.name, qty: getBulkQty(), importPrice: selectedImportProduct.importPrice });
+            importCart.push({ id: selectedImportProduct.id, code: selectedImportProduct.code, name: selectedImportProduct.name, qty: getBulkQty(), importPrice: selectedImportProduct.importPrice??0 });
             document.getElementById('import-search-input').value = '';
             selectedImportProduct = null;
             renderImportItems();
@@ -6119,8 +6142,8 @@ showToast('Đã xuất danh sách tồn kho gọn.');
             tbody.innerHTML=importCart.map((i,index)=>{
                 const qty=importUnits(i);
                 const input=(field,label,value,cls,min=1)=>`<input type="number" min="${min}" step="${min?'1':'any'}" required value="${esc(value)}" class="${cls}" onfocus="this.select()" oninput="editImportCell(this,${index},'${field}')" aria-label="${label} · ${esc(i.name)}">`;
-                return `<tr class="hover:bg-slate-50">
-                  <td class="px-4 py-2"><div class="pd-name">${esc(i.name)}</div><div class="pd-code">${esc(i.code)}</div></td>
+                return `<tr data-import-index="${index}" class="hover:bg-slate-50">
+                  <td class="px-4 py-2"><div class="pd-name">${esc(i.name)}</div><div class="pd-code">${esc(i.code)} <button type="button" class="text-emerald-700 font-semibold" onclick="duplicateImportLine(${index})" aria-label="Nhân dòng ${esc(i.name)}"><i class="fa-regular fa-copy"></i> Nhân dòng</button></div></td>
                   <td class="px-4 py-2 text-center"><div class="pd-step"><button type="button" onclick="pdImpQty(${index},-1)" aria-label="Giảm">−</button>${input('qty','Số lượng',i.qty,'')}<button type="button" onclick="pdImpQty(${index},1)" aria-label="Tăng">+</button></div></td>
                   <td class="px-4 py-2 text-center">${input('occurrences','Số lần xuất hiện',i.occurrences??1,'w-20 text-center border rounded-lg p-1.5 font-semibold')}</td>
                   <td class="px-4 py-2 text-right pd-num font-bold" data-units>${qty.toLocaleString('vi-VN')}</td>
@@ -6131,6 +6154,11 @@ showToast('Đã xuất danh sách tồn kho gọn.');
             }).join('');
         }
 
+        function duplicateImportLine(index){
+            importCart.splice(index+1,0,{...importCart[index]});
+            renderImportItems();
+            document.querySelector('[data-import-index="'+(index+1)+'"] input')?.focus();
+        }
         function pdImpQty(index,delta) {
             const item=importCart[index];
             item.qty=Math.max(1,(Number(item.qty)||0)+delta);
@@ -6140,10 +6168,23 @@ showToast('Đã xuất danh sách tồn kho gọn.');
         function clearImportList() { importCart = []; renderImportItems(); }
 
         function stockRecordFile(h) {
-            const {id,type,timestamp,partner,workerId,secondWorkerId,fabric,total,items}=h;
-            return {format:'kho-stock-v1',id,type,timestamp,partner,workerId,secondWorkerId,fabric,total,items};
+            const {id,type,timestamp,partner,workerId,secondWorkerId,cutType,fabric,total,items}=h;
+            return {format:'kho-stock-v1',id,type,timestamp,partner,workerId,secondWorkerId,cutType,fabric,total,items};
         }
 
+        function importQuantities(items,quantity){
+            const totals=new Map();
+            for(const item of items){
+                const id=String(item.id);
+                totals.set(id,(totals.get(id)||0)+Number(quantity(item)));
+            }
+            return totals;
+        }
+        function importShortages(items){
+            const totals=importQuantities(items,i=>i.qty);
+            return window.products.filter(p=>totals.has(String(p.id))&&(Number(p.stock)||0)<totals.get(String(p.id)))
+                .map(p=>p.name+' (tồn '+(Number(p.stock)||0)+', phiếu nhập '+totals.get(String(p.id))+')');
+        }
         function importUnits(item) {
             const times=item.occurrences ?? 1;
             return Number.isSafeInteger(item.qty) && item.qty>0 && Number.isSafeInteger(times) && times>0 &&
@@ -6198,11 +6239,11 @@ showToast('Đã xuất danh sách tồn kho gọn.');
             if (!['kho-stock-v1','kho-phieu-v1'].includes(data?.format))
                 throw Error('Chỉ hỗ trợ phiếu JSON kho-phieu-v1 hoặc kho-stock-v1.');
             if (data.type === 'ADJUST') throw Error('Phiếu điều chỉnh tồn chỉ dùng để đối chiếu. Hãy chọn phiếu nhập từ thợ may.');
-            if (data.type !== 'IMPORT' || !Array.isArray(data.items) || !data.items.length || data.items.length > products.length)
+            if (data.type !== 'IMPORT' || !Array.isArray(data.items) || !data.items.length || data.items.length > 10000)
                 throw Error('Danh sách hàng trong phiếu không hợp lệ.');
             const byId = new Map(products.map(p=>[String(p.id),p]));
             const pending=[];
-            const seen = new Set();
+            const incoming = new Map();
             let total=0;
             const lines=data.items.map((item,index)=>{
                 const id=item?.id, qty=item?.qty, price=item?.importPrice;
@@ -6217,9 +6258,8 @@ showToast('Đã xuất danh sách tồn kho gọn.');
                     pending.push({item,index});
                     return null;
                 }
-                if (seen.has(p.id)) throw Error(prefix+'Sản phẩm bị lặp.');
-                seen.add(p.id);
-                if (Number(p.stock||0)+qty>Number.MAX_SAFE_INTEGER)
+                incoming.set(p.id,(incoming.get(p.id)||0)+qty);
+                if (Number(p.stock||0)+incoming.get(p.id)>Number.MAX_SAFE_INTEGER)
                     throw Error(prefix+'Số lượng hoặc giá nhập không hợp lệ.');
                 // Trong lịch sử và JSON, qty đã là tổng số sản phẩm thực nhập.
                 const times=item.occurrences ?? 1;
@@ -6261,6 +6301,7 @@ showToast('Đã xuất danh sách tồn kho gọn.');
                     if (!confirm(warning+action+lines.length+' mặt hàng từ tệp? Kho chưa thay đổi.')) return;
                 }
                 importCart=lines;
+                document.getElementById('import-cut-type').value=['small','large'].includes(data.cutType)?data.cutType:'';
                 supplier.value=worker?.value||'';
                 tailor.value=worker?.text||'';
                 supplier.dispatchEvent(new Event('change',{bubbles:true}));
@@ -6303,9 +6344,14 @@ showToast('Đã xuất danh sách tồn kho gọn.');
             if (missing.length > 0) { showToast('Sản phẩm không còn trong hệ thống: ' + missing.map(m => m.name).join(', '), 'error'); return; }
 
             const totalQty=importCart.reduce((sum,i)=>sum+importUnits(i),0);
+            const typeField=document.getElementById('import-cut-type'),cutType=typeField.value;
+            if(!['small','large'].includes(cutType)){
+                showToast('Chọn Đồ bé hoặc Đồ lớn để tính tiền cắt.', 'error');typeField.focus();return;
+            }
             const cutId=document.getElementById('import-cut')?.value;
             if(cutId && !window.validateCutReceipt(cutId,tailorId,secondWorkerId,totalQty,importCart))return;
-            if (!Number.isSafeInteger(totalQty) || importCart.some(i=>Number(window.products.find(p=>String(p.id)===String(i.id)).stock||0)+importUnits(i)>Number.MAX_SAFE_INTEGER)
+            const incoming=importQuantities(importCart,importUnits);
+            if (!Number.isSafeInteger(totalQty) || window.products.some(p=>incoming.has(String(p.id))&&Number(p.stock||0)+incoming.get(String(p.id))>Number.MAX_SAFE_INTEGER)
                 || importCart.reduce((sum,i)=>sum+importUnits(i)*i.importPrice,0)>Number.MAX_SAFE_INTEGER) {
                 showToast('Tổng số lượng hoặc thành tiền quá lớn.', 'error'); return;
             }
@@ -6328,6 +6374,7 @@ showToast('Đã xuất danh sách tồn kho gọn.');
                 partner: other ? [tailor.name,other.name].join(' + ') : tailor.name,
                 workerId: tailorId,
                 ...(other ? {secondWorkerId} : {}),
+                cutType,
                 ...(cutId ? {cutId} : {}),
                 ...(fabric ? {fabric} : {}),
                 items: lines,
@@ -6339,6 +6386,7 @@ showToast('Đã xuất danh sách tồn kho gọn.');
             const finish = ok => {
                 if (ok !== true) return false;
                 showToast('Nhập kho thành công.');
+                typeField.value='';
                 if(cutId)document.getElementById('import-cut').value='';
                 second.value='';
                 second.dispatchEvent(new Event('change',{bubbles:true}));
@@ -10260,7 +10308,6 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     m.addEventListener('change', e => {
       if (e.target.id !== 'ie-add') return;
       const p = prod(e.target.value); e.target.value = ''; if (!p) return;
-      if (rows.some(r => String(r.id) === String(p.id))) { showToast('Hàng này đã có trong phiếu.', 'error'); return; }
       rows.push({ id: p.id, code: p.code, name: p.name, qty: 1, importPrice: num(p.importPrice) }); draw();
     });
     m.addEventListener('click', e => {
@@ -10272,7 +10319,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   };
   async function save() {
     const h = find();
-    if (h?.wageRecord) { showToast('Phiếu đã ghi tiền công. Hãy đối soát trước khi sửa.', 'error'); return; }
+    if (h?.wageRecord||h?.cutWageRecord) { showToast('Phiếu đã ghi tiền công. Hãy đối soát trước khi sửa.', 'error'); return; }
     if (!h || JSON.stringify(h.items) !== cur.snap) { showToast('Phiếu vừa thay đổi ở nơi khác, hãy mở lại.', 'error'); close(); return; }
     if (!rows.length) { showToast('Phiếu cần ít nhất một mặt hàng. Muốn bỏ cả phiếu hãy dùng nút Xóa.', 'error'); return; }
     if (rows.some(r => !Number.isInteger(num(r.qty)) || num(r.qty) <= 0 || num(r.importPrice) < 0)) { showToast('Số lượng hoặc giá nhập không hợp lệ.', 'error'); return; }
@@ -10291,10 +10338,10 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     ids.forEach(id => {
       const p = prod(id); if (!p) return;
       p.stock = num(p.stock) + diff(id);
-      const a = h.items.find(x => String(x.id) === id), b = rows.find(x => String(x.id) === id);
-      /* chỉ đổi giá vốn hiện tại nếu giá đó đang lấy từ chính phiếu này */
-      if (a && num(p.importPrice) === num(a.importPrice)) p.importPrice = b ? num(b.importPrice) : (a.prevImportPrice ?? p.importPrice);
-      else if (!a && b) { b.prevImportPrice = num(p.importPrice); p.importPrice = num(b.importPrice); }
+      const oldLines=h.items.filter(x=>String(x.id)===id),newLines=rows.filter(x=>String(x.id)===id);
+      let prior=oldLines[0]?.prevImportPrice??num(p.importPrice);
+      for(const line of newLines){line.prevImportPrice=prior;prior=num(line.importPrice);}
+      if(!oldLines.length||num(p.importPrice)===num(oldLines.at(-1).importPrice))p.importPrice=prior;
     });
     h.items = rows.map(r => {
       const item={ ...r, qty:num(r.qty), importPrice:num(r.importPrice) };
@@ -10381,6 +10428,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     <button type="button" id="vt-save" class="w-full bg-emerald-700 text-white rounded-lg py-2.5 text-sm font-semibold">Lưu tồn vải</button>
     <section id="vt-history" class="hidden border-t border-slate-200 pt-4"><div id="vt-history-list" class="grid gap-2"></div></section></div>`);
   sup.parentElement.insertAdjacentHTML('afterend', `<div style="position:relative"><label class="block text-sm font-medium text-slate-600 mb-1" for="import-second-search">Thợ may thứ hai (tùy chọn)</label><select id="import-second-worker" aria-label="Thợ may thứ hai đã chọn" hidden style="display:none"></select></div>
+    <div><label class="block text-sm font-medium text-slate-600 mb-1" for="import-cut-type">Loại đồ tính công cắt *</label><select id="import-cut-type" required class="${inp} w-full"><option value="">Chọn loại đồ</option><option value="small">Đồ bé</option><option value="large">Đồ lớn</option></select></div>
     <div><label class="block text-sm font-medium text-slate-600 mb-1" for="vt-pick">Loại vải</label><select id="vt-pick" class="${inp} w-full"></select></div>
     <div><label class="block text-sm font-medium text-slate-600 mb-1" for="vt-use">Số lượng vải *</label><input id="vt-use" type="number" min="0" step="any" required placeholder="Nhập 0 nếu không dùng vải" class="${inp} w-full"></div>`);
   function tab(i) {
@@ -10693,16 +10741,142 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     if(parts.some(p=>!p.amount))throw Error('Chia số lượng cho cả hai thợ trước khi ghi công.');
     return parts;
   }
-  window.reviewReceiptWages=function(receipt){
+  function cutDefaults(receipt,products){
+    const byId=new Map(products.map(p=>[String(p.id),p]));
+    const groups=new Map();
+    for(const item of receipt.items){
+      const product=byId.get(String(item.id));
+      if(product?.fabricStock)continue;
+      const count=Number(item.occurrences)||1;
+      const sizes=Number.isSafeInteger(count)&&count>0&&item.qty%count===0?count:1;
+      const layers=Number(item.qty)/sizes;
+      if(!groups.has(layers))groups.set(layers,{sizes:0,layers,names:[]});
+      const row=groups.get(layers);
+      row.sizes+=sizes;
+      row.names.push((item.name||product?.name||item.code||'Sản phẩm')+(sizes>1?' × '+sizes:''));
+    }
+    return Array.from(groups.values());
+  }
+  function defaultCutter(cutters){
+    const matches=cutters.filter(([,w])=>tgNorm(w.name)==='tam nha');
+    return matches.length===1?matches[0][0]:'';
+  }
+  window.receiptCutPart=function(receipt,products,draft,cloud){
+    const cat=CATS.find(c=>c.id==='cat'),lines=[];
+    const items=cutDefaults(receipt,products);
+    if(!items.length||items.length!==draft.rows.length)throw Error('Kiểm tra lại các dòng hàng.');
+    let amount=0;
+    function add(group,index,quantity,layers,name){
+      const g=cat.groups[group],r=g.rows[index];
+      const unitPrice=Number(cloud?.cat?.[group+'_'+index]??r[1]);
+      if(!Number.isSafeInteger(quantity)||quantity<0||!Number.isSafeInteger(layers)||layers<0||
+         (r[2]&&(!layers||!quantity)))throw Error('Số size và số lớp phải là số nguyên dương.');
+      if(!quantity)return;
+      const cost=quantity*(r[2]?layers:1)*unitPrice;
+      if(!Number.isSafeInteger(unitPrice)||unitPrice<=0||!Number.isSafeInteger(amount+cost))
+        throw Error('Kiểm tra đơn giá Tiền Cắt hoặc số lượng.');
+      amount+=cost;
+      lines.push({name:name||r[0],group:g.title,quantity,layers,unitPrice,amount:cost});
+    }
+    const group=['small','large'].indexOf(receipt.cutType||draft.cutType);
+    if(group<0)throw Error('Chọn loại đồ để tính tiền cắt.');
+    draft.rows.forEach((row,i)=>add(group,0,row.sizes,row.layers,'Số size · '+items[i].names.join(', ')));
+    add(group,1,draft.odd,0);
+    return {workerId:draft.workerId,workerName:draft.workerName,amount,lines};
+  };
+  function renderCutPay(receipt,pane,save){
+    const saved=receipt.cutWageRecord?.parts?.[0];
+    pane.innerHTML='<div class="rw-scroll cut-pay"></div><div class="rw-foot"><div class="rw-summary" role="status"></div><button type="button" class="rw-action"></button></div>';
+    const list=pane.firstChild,summary=pane.querySelector('.rw-summary'),submit=pane.querySelector('button');
+    const showTotal=n=>{summary.dataset.error=false;summary.innerHTML='Tổng tiền cắt<strong>'+money(n)+'</strong>';};
+    const fail=e=>{summary.dataset.error=true;summary.textContent=e.message;};
+    if(saved){
+      list.innerHTML='<b>Đã ghi công cắt · '+esc(saved.workerName)+'</b>'+saved.lines.map(l=>
+        '<div class="rw-pair"><span>'+esc(l.name)+' · '+esc(l.group)+'<br>'+l.quantity+(l.layers?' × '+l.layers:'')+' × '+money(l.unitPrice)+'</span><b>'+money(l.amount)+'</b></div>').join('');
+      showTotal(saved.amount);
+      submit.className='rw-undo';submit.textContent='Hủy công cắt';
+      submit.onclick=()=>{if(confirm('Hủy tiền cắt chưa thanh toán của phiếu '+receipt.id+'?'))save(null).catch(fail);};
+      return;
+    }
+    const defaults=cutDefaults(receipt,window.products);
+    const cutters=Object.entries(window.payData?.workers||{}).filter(([,w])=>w?.group==='cut'&&w.name)
+      .sort((a,b)=>a[1].name.localeCompare(b[1].name,'vi'));
+    submit.disabled=true;submit.textContent='Cộng tiền cắt';
+    if(!defaults.length||!window.payData?.meta||!cutters.length){
+      list.textContent=!defaults.length?'Phiếu không có thành phẩm.':!window.payData?.meta?'Chưa tải được đơn giá. Mở lại phiếu sau khi đồng bộ.':'Chưa có thợ thuộc tổ CẮT ỦI. Kiểm tra Quản lý thợ.';
+      return;
+    }
+    const cloud=window.payData.meta.wageCalculatorRates;
+    const cat=CATS.find(c=>c.id==='cat');
+    const input=(label,n,min)=>'<label>'+label+'<input type="number" inputmode="numeric" min="'+min+'" step="1" value="'+n+'"></label>';
+    list.innerHTML='<label>Thợ cắt<select class="cut-worker"><option value="">Chọn thợ CẮT ỦI</option>'+
+      cutters.map(([id,w])=>'<option value="'+esc(id)+'">'+esc(w.name)+'</option>').join('')+'</select></label>'+
+      '<label>Loại đồ<select class="cut-type"><option value="">Chọn loại đồ</option><option value="small">Đồ bé</option><option value="large">Đồ lớn</option></select></label>'+
+      '<p>Các size cùng số lớp được gộp thành một dòng. Chỉnh tại đây chỉ thay đổi tiền cắt.</p>'+
+      defaults.map(r=>'<div class="cut-line"><details><summary>'+r.names.length+' dòng nhập</summary>'+esc(r.names.join(', '))+'</details>'+
+        input('Số size',r.sizes,1)+input('Số lớp',r.layers,1)+'<output></output></div>').join('')+
+      '<div class="cut-line cut-extra"><b>Lớp lẻ</b>'+input('Số lớp lẻ',0,0)+'<output></output></div>';
+    const worker=list.querySelector('.cut-worker'),type=list.querySelector('.cut-type');
+    worker.value=defaultCutter(cutters);
+    type.value=receipt.cutType||'';
+    type.disabled=!!receipt.cutType;
+    const lines=[...list.querySelectorAll('.cut-line:not(.cut-extra)')],extra=list.querySelector('.cut-extra');
+    function recalc(){
+      submit.disabled=true;
+      try{
+        const rows=lines.map(el=>{
+          const [sizes,layers]=el.querySelectorAll('input');
+          return {sizes:sizes.valueAsNumber,layers:layers.valueAsNumber};
+        });
+        const odd=extra.querySelector('input').valueAsNumber;
+        const draft={workerId:worker.value,workerName:worker.selectedOptions[0].textContent,rows,cutType:type.value,odd};
+        const part=window.receiptCutPart(receipt,window.products,draft,cloud);
+        lines.forEach((el,i)=>el.querySelector('output').textContent=money(part.lines[i].unitPrice)+' → '+money(part.lines[i].amount));
+        const g=type.value==='large'?1:0;
+        const price=Number(cloud?.cat?.[g+'_1']??cat.groups[g].rows[1][1]);
+        extra.querySelector('output').textContent=money(price)+' → '+money(price*odd);
+        showTotal(part.amount);
+        submit.disabled=!worker.value;
+        return {...draft,preview:part};
+      }catch(e){[...lines,extra].forEach(el=>el.querySelector('output').textContent='—');fail(e);}
+    }
+    list.oninput=recalc;list.onchange=recalc;recalc();
+    submit.onclick=()=>{
+      const draft=recalc();
+      if(!draft||submit.disabled)return;
+      if(confirm('Cộng '+money(draft.preview.amount)+' tiền cắt cho '+draft.workerName+' · '+receipt.id+'?'))save(draft).catch(fail);
+    };
+  }
+  window.reviewReceiptWages=function(receipt,openCut=false){
     if(!receipt?.workerId)return;
     const dialog=document.createElement('dialog');
     dialog.className='rw';
     dialog.setAttribute('aria-labelledby','rw-title');
-    dialog.innerHTML=`<div class="rw-head"><h2 id="rw-title">Tiền công may<span class="rw-code">Phiếu ${esc(receipt.id)}</span></h2>
+    dialog.innerHTML=`<div class="rw-head"><h2 id="rw-title">Tiền công<span class="rw-code">Phiếu ${esc(receipt.id)}</span></h2>
       <button type="button" class="rw-close" aria-label="Đóng">×</button></div>
+      <div class="rw-tabs"><button type="button">Tiền may${receipt.wageRecord?' ✓':''}</button><button type="button">Tiền cắt${receipt.cutWageRecord?' ✓':''}</button></div>
       <div class="rw-body"><div class="rw-info"></div><div class="rw-scroll"></div>
       <div class="rw-foot"><div role="status" class="rw-summary"></div><button type="button" class="rw-action">Cộng vào Tiền thợ</button></div></div>`;
     const close=dialog.querySelector('.rw-close'),body=dialog.querySelector('.rw-body');
+    const pane=document.createElement('div');pane.className='rw-body';body.after(pane);
+    const [may,cut]=dialog.querySelectorAll('.rw-tabs button');
+    async function saveCut(draft){
+      dialog.inert=true;
+      try{
+        receipt=await window.postReceiptWages(receipt,draft,'cat');
+        cut.textContent=draft?'Tiền cắt ✓':'Tiền cắt';
+        renderCutPay(receipt,pane,saveCut);
+        showToast(draft?'Đã cộng tiền cắt.':'Đã hủy tiền cắt.');
+        if(draft&&!receipt.wageRecord)showMode(false);
+      }finally{dialog.inert=false;}
+    }
+    function showMode(cutting){
+      body.hidden=cutting;pane.hidden=!cutting;
+      may.setAttribute('aria-pressed',String(!cutting));cut.setAttribute('aria-pressed',String(cutting));
+      if(cutting&&!pane.childElementCount)renderCutPay(receipt,pane,saveCut);
+    }
+    may.onclick=()=>showMode(false);cut.onclick=()=>showMode(true);
+    showMode(openCut);
     const info=dialog.querySelector('.rw-info'),list=dialog.querySelector('.rw-scroll');
     const status=dialog.querySelector('.rw-summary'),button=dialog.querySelector('.rw-action');
     const fmt=n=>Number(n).toLocaleString('vi-VN');
@@ -10728,11 +10902,11 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
         p.lines.map(l=>`<div class="rw-grid rw-item"><b class="rw-name">${esc(l.name)}</b><span class="rw-qty">${fmt(l.quantity)}</span><span>${money(l.unitPrice)}</span><span class="rw-money">${money(l.amount)}</span></div>`).join('')).join('');
       total(saved);
       button.className='rw-undo';
-      button.textContent='Hủy công chưa thanh toán';
+      button.textContent='Hủy công may chưa thanh toán';
       button.onclick=async()=>{
-        if(!confirm('Hủy các khoản công chưa thanh toán của phiếu '+receipt.id+'? Tồn kho vẫn giữ nguyên.'))return;
+        if(!confirm('Hủy công may chưa thanh toán của phiếu '+receipt.id+'? Tồn kho và công cắt vẫn giữ nguyên.'))return;
         button.disabled=true;
-        try{await window.postReceiptWages(receipt,null);dialog.close();showToast('Đã hủy công. Có thể sửa phiếu và tính lại.');}
+        try{await window.postReceiptWages(receipt,null);dialog.close();showToast('Đã hủy công may.');}
         catch(e){button.disabled=false;error(e.message);}
       };
       return;
@@ -10794,11 +10968,16 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     recalc();
     button.onclick=async()=>{
       if(button.disabled)return;
-      body.inert=true;
+      dialog.inert=true;
       status.textContent='Đang ghi công…';
-      try{await window.postReceiptWages(receipt,parts);dialog.close();showToast('Đã cộng tiền công phiếu '+receipt.id+'.');}
+      try{
+        const updated=await window.postReceiptWages(receipt,parts);
+        dialog.close();showToast('Đã cộng tiền may phiếu '+receipt.id+'.');
+        if(!updated.cutWageRecord&&Object.values(window.payData?.workers||{}).some(w=>w?.group==='cut'))
+          window.reviewReceiptWages(updated,true);
+      }
       catch(e){error(e.message);}
-      finally{body.inert=false;}
+      finally{dialog.inert=false;}
     };
   };
   $('wc-date').value=today();renderForm();window.refreshWageCalculatorWorkers();
@@ -10965,6 +11144,25 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
 @media(max-width:650px){.rp .rp-result{grid-template-columns:repeat(2,1fr);padding:10px}.rp .rp-line select{width:100%}.rp .rp-result strong{font-size:14px}}
 </style>
 <style id="receipt-wages-style">
+.rw .rw-body[hidden]{display:none!important}
+.rw-tabs{display:flex;gap:6px;padding:8px 16px;background:var(--wash)}
+.rw-tabs button{flex:1;background:transparent;color:var(--muted);padding:9px;border-radius:9px;font-weight:700}
+.rw-tabs button[aria-pressed=true]{background:var(--paper);color:var(--accent);box-shadow:0 1px 4px #1232}
+.rw .cut-pay label{display:grid;gap:4px;color:var(--muted);font-size:13px;min-width:0}
+.rw .cut-pay :is(input,select){width:100%;min-width:0;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px;font-size:15px}
+.cut-pay p{margin:10px 0;color:var(--muted);font-size:13px}
+.cut-line,.cut-extra{display:grid;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.cut-line{grid-template-columns:1.5fr 1fr 1fr 2fr}
+.cut-line output{color:var(--accent);text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cut-line summary{cursor:pointer;color:var(--accent);font-weight:700}
+.cut-line details{overflow-wrap:anywhere}
+.cut-extra label{grid-column:span 2}
+.cut-pay>label+label{margin-top:8px}
+@media(max-width:720px){
+ .cut-line{grid-template-columns:1fr 1fr}
+ .cut-line details,.cut-line b,.cut-line output{grid-column:1/-1}
+ .cut-extra label{grid-column:1/-1}
+}
 dialog.rw{--paper:#fff;--wash:#f2f7f7;--ink:#102f40;--muted:#506876;--rule:#dce6ea;--accent:#006d60;--tint:#e0f5ef;--warn:#a3440a;--danger:#b42345;width:min(960px,96vw);max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:0;border:0;border-radius:18px;color:var(--ink);background:var(--paper);box-shadow:0 24px 84px #001a2740;font:500 14px/1.45 "Be Vietnam Pro",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
 html.dark dialog.rw{--paper:#112a35;--wash:#1b3744;--ink:#ecf6fb;--muted:#b7d0da;--rule:#34525f;--accent:#77ead3;--tint:#15443f;--warn:#ffba78;--danger:#ff9cae;color-scheme:dark}
 .rw::backdrop{background:rgba(7,30,42,.52)}
