@@ -8,6 +8,24 @@ function section(a,b){
 }
 const code=section('(function installTodayWork()', '</script>');
 new Function(code);
+test('Fabric counts stay above the collapsed tasks and refresh independently of price',()=>{
+  const tab=section('<section id="tab-customer-revenue"', '<details id="today-work">');
+  const fields={},stock={nhung:57,trai:281,gai:150};
+  const types=Object.keys(stock).map(kind=>({kind}));
+  const update=new Function('$','TYPES','typeProd','num',section('function renderFabricCounts()', 'window.renderFabrics = function')+'return renderFabricCounts;')(
+    id=>fields[id]??={},types,t=>t.kind in stock?{stock:stock[t.kind]}:null,Number);
+  update();
+  for(const [kind,n] of Object.entries(stock)){
+    const id='fabric-count-'+kind;
+    assert.ok(tab.includes('id="'+id+'"'));
+    assert.equal(fields[id].textContent,String(n));
+  }
+  stock.trai=0;delete stock.gai;stock.nhung=1200;
+  update();
+  assert.equal(fields['fabric-count-trai'].textContent,'0');
+  assert.equal(fields['fabric-count-gai'].textContent,'—');
+  assert.equal(fields['fabric-count-nhung'].textContent,'1.200');
+});
 test('Today work starts collapsed in the active Tổng quan tab and refreshes on return',()=>{
   const tab=section('<section id="tab-customer-revenue"', '<div class="inventory-ledger');
   assert.match(tab,/<details id="today-work">[\s\S]*id="today-list"/);
