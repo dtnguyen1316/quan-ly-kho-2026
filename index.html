@@ -2880,7 +2880,8 @@ function restoreFile(inp){
                     <div class="balance-grid"></div>
                     <div class="balance-controls">
                         <span id="balance-status" role="status">Đang kiểm tra kết nối Google Sheets…</span>
-                        <button type="button" id="balance-connect" disabled>Đăng nhập Google</button>
+                        <button type="button" id="balance-retry" hidden>Đọc lại</button>
+                        <button type="button" id="balance-connect" hidden disabled>Đăng nhập Google Sheets</button>
                         <button type="button" id="balance-disconnect" hidden>Ẩn số dư</button>
                     </div>
                 </section>
@@ -3313,11 +3314,16 @@ function restoreFile(inp){
             const disconnect=document.getElementById('balance-disconnect');
             const money=new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'});
             const privateReader='https://script.google.com/macros/s/AKfycbz6xxUHvwtoHnc-ShGyYobGEEH1j95k6v-ztpaGfdrXEsMdfWG44YTG8itHzT1sUk6v/exec';
-            let pending=null, stopReader=null, loginReady=false;
+            const retry=document.getElementById('balance-retry');
+            const canAutoRead=['https://qualykho2026.web.app','https://dtnguyen1316.github.io'].includes(location.origin);
+            let pending=null, stopReader=null, sheetToken=null, sheetAuth=null, hiddenByUser=false;
             function clearBalances(){
                 stopReader?.();
                 pending?.abort();
                 pending=null;
+                sheetToken=null;
+                connect.hidden=true;
+                retry.hidden=true;
                 values.forEach(el=>{el.textContent='—'; el.classList.remove('negative');});
                 disconnect.hidden=true;
             }
@@ -3331,8 +3337,10 @@ function restoreFile(inp){
                     (amounts.every(Number.isFinite)?'':' · Có ô trống hoặc không phải số');
                 connect.hidden=true;
                 disconnect.hidden=false;
+                retry.hidden=false;
+                retry.disabled=false;
             }
-            function automaticRead(){
+            function automaticRead(attempt=1){
                 const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
                 const frame=document.createElement('iframe');
                 frame.hidden=true;
@@ -3341,17 +3349,21 @@ function restoreFile(inp){
                 target.searchParams.set('site',location.origin);
                 target.searchParams.set('nonce',nonce);
                 frame.src=target.href;
-                const timer=setTimeout(()=>finish(null),15000);
-                stopReader=()=>{
+                const timer=setTimeout(()=>finish(null),attempt===1?10000:15000);
+                const stop=stopReader=()=>{
                     stopReader=null;
                     clearTimeout(timer);
                     window.removeEventListener('message',receive);
                     frame.remove();
                 };
                 function finish(amounts){
-                    stopReader();
+                    if(stopReader!==stop)return;
+                    stop();
                     if(amounts)display(amounts);
-                    else enableLogin('Không đọc được qua phiên Google hiện tại. Hãy đăng nhập để xem.');
+                    else if(attempt===1){
+                        status.textContent='Chưa nhận được số dư. Đang thử lại…';
+                        automaticRead(2);
+                    }else enableLogin('Chưa đọc được số dư. Thử đọc lại hoặc đăng nhập Google Sheets.');
                 }
                 function receive(event){
                     if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(event.origin))return;
@@ -3362,60 +3374,91 @@ function restoreFile(inp){
                 window.addEventListener('message',receive);
                 document.body.append(frame);
             }
-            disconnect.onclick=()=>{clearBalances();status.textContent='Đã ẩn số dư.';};
+            disconnect.onclick=()=>{
+                hiddenByUser=true;
+                clearBalances();
+                status.textContent='Đã ẩn số dư.';
+                retry.hidden=false;
+                retry.disabled=false;
+                retry.textContent='Hiện số dư';
+            };
             window.addEventListener('pagehide',clearBalances);
 
             if(window.Capacitor?.isNativePlatform?.()){
                 connect.textContent='Mở Tổng quan trên web';
+                connect.hidden=false;
                 connect.disabled=false;
                 connect.onclick=()=>window.open('https://qualykho2026.web.app/','_system');
                 return;
             }
             function readOnEntry(){
+                if(stopReader||pending)return;
+                retry.textContent='Đọc lại';
+                retry.disabled=true;
+                connect.hidden=true;
                 status.textContent='Đang đọc Google Sheets…';
-                if(privateReader && ['https://qualykho2026.web.app','https://dtnguyen1316.github.io'].includes(location.origin)){
-                    connect.hidden=true;
-                    automaticRead();
-                }else enableLogin('Đăng nhập Google để đọc số dư khi mở trang.');
+                if(sheetToken)return readWithGoogle();
+                if(canAutoRead)automaticRead();
+                else enableLogin('Đăng nhập Google Sheets để đọc số dư.');
             }
+            retry.onclick=()=>{hiddenByUser=false;return readOnEntry();};
             readOnEntry();
-            window.addEventListener('pageshow',event=>{if(event.persisted)readOnEntry();});
+            window.addEventListener('pageshow',event=>{
+                if(!event.persisted)return;
+                if(hiddenByUser)retry.hidden=false;
+                else readOnEntry();
+            });
+            window.addEventListener('online',()=>{
+                if(!hiddenByUser && !connect.hidden)readOnEntry();
+            });
 
-            async function enableLogin(message){
+            function enableLogin(message){
                 status.textContent=message;
+                retry.hidden=!canAutoRead && !sheetToken;
+                retry.disabled=false;
                 connect.hidden=false;
-                if(loginReady)return;
-                loginReady=true;
+                connect.disabled=false;
+            }
+            connect.onclick=()=>readWithGoogle(true);
+            async function readWithGoogle(prompt=false){
+                if(pending||stopReader)return;
+                connect.disabled=retry.disabled=true;
+                const request=pending=new AbortController();
+                let timer;
                 try{
-                    const sdk=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-                    const auth=sdk.initializeAuth(initializeApp(firebaseConfig,'sheetBalances'),{
-                        persistence:sdk.inMemoryPersistence,popupRedirectResolver:sdk.browserPopupRedirectResolver
-                    });
-                    const provider=new sdk.GoogleAuthProvider();
-                    provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
-                    connect.disabled=false;
-                    connect.onclick=async()=>{
-                        connect.disabled=true;
-                        const request=pending=new AbortController();
-                        let timer;
-                        try{
-                            const result=await sdk.signInWithPopup(auth,provider);
-                            const token=sdk.GoogleAuthProvider.credentialFromResult(result)?.accessToken;
-                            await sdk.signOut(auth);
-                            if(!token)throw Error('Google');
-                            timer=setTimeout(()=>request.abort(),20000);
-                            const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:request.signal});
-                            if(!response.ok)throw Error('Sheets');
-                            const {valueRanges}=await response.json();
-                            if(pending===request)display(valueRanges.map(r=>r.values?.[0]?.[0]));
-                        }catch{
-                            if(pending===request)status.textContent='Chưa đọc được số dư. Kiểm tra quyền xem bảng tính và đăng nhập lại.';
-                        }finally{clearTimeout(timer);connect.disabled=false;pending=null;}
-                    };
-                }catch{status.textContent='Không tải được đăng nhập Google. Hãy tải lại trang.';}
+                    if(prompt){
+                        sheetAuth ??= authSdk.initializeAuth(initializeApp(firebaseConfig,'sheetBalances'),{
+                            persistence:authSdk.inMemoryPersistence,popupRedirectResolver:authSdk.browserPopupRedirectResolver
+                        });
+                        const provider=new authSdk.GoogleAuthProvider();
+                        provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
+                        const result=await authSdk.signInWithPopup(sheetAuth,provider);
+                        const token=authSdk.GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+                        await authSdk.signOut(sheetAuth);
+                        if(pending!==request)return;
+                        if(!token)throw Error('Google');
+                        sheetToken=token;
+                    }
+                    timer=setTimeout(()=>request.abort(),20000);
+                    const response=await fetch(url,{headers:{Authorization:'Bearer '+sheetToken},cache:'no-store',signal:request.signal});
+                    if(pending!==request)return;
+                    if(response.status===401||response.status===403){
+                        clearBalances();
+                        if(canAutoRead && !prompt)return readOnEntry();
+                        return enableLogin('Phiên Google Sheets hết hạn hoặc tài khoản chưa có quyền xem bảng tính.');
+                    }
+                    if(!response.ok)throw Error('Sheets');
+                    const {valueRanges}=await response.json();
+                    if(pending===request)display(valueRanges.map(r=>r.values?.[0]?.[0]));
+                }catch{
+                    if(pending===request)enableLogin(disconnect.hidden?'Chưa đọc được Google Sheets. Vui lòng thử lại.':'Chưa cập nhật được. Đang hiển thị số dư lần đọc trước.');
+                }finally{
+                    clearTimeout(timer);
+                    if(pending===request){connect.disabled=retry.disabled=false;pending=null;}
+                }
             }
         }
-        setupSheetBalances();
+        let sheetBalancesStarted=false;
 
         // Đọc kho từ hoadon2026 ở chế độ chỉ đọc; số liệu nguồn được tách khỏi kho của web chính.
         const hoadon2026Config = {
@@ -3620,6 +3663,10 @@ function restoreFile(inp){
             listen('products', 'kho_hang/products', (snap) => {
                 window.products = asArr(snap.val());
                 rebase('products');
+                if(!sheetBalancesStarted){
+                    sheetBalancesStarted=true;
+                    setupSheetBalances();
+                }
                 if (!fabricChecked) {
                     fabricChecked = true;
                     saveChain = saveChain.then(() => runTransaction(ref(database, 'kho_hang/products'),

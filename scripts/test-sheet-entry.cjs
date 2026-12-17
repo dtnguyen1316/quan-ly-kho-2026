@@ -2,16 +2,29 @@ const fs = require('node:fs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync('index.html','utf8');
-const src = html.slice(html.indexOf('function setupSheetBalances()'),html.indexOf('        setupSheetBalances();'));
+const src = html.slice(html.indexOf('function setupSheetBalances()'),html.indexOf('let sheetBalancesStarted='));
 for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github.io']){
-  test('Read balances once on entry and reject stale data on '+origin,()=>{
+  test('Read balances once on entry and reject stale data on '+origin,async()=>{
     assert.doesNotMatch(src,/setInterval|localStorage|sessionStorage|indexedDB/);
     const events={},ids={},frames=[];
     const el=()=>({children:[],append(...a){this.children.push(...a)},remove(){},classList:{remove(){},toggle(){}}});
     const grid=el();
     const win={addEventListener:(k,v)=>events[k]=v,removeEventListener:k=>delete events[k]};
     const doc={createElement:el,getElementById:k=>ids[k]??=el(),querySelector:()=>grid,body:{append:f=>frames.push(new URL(f.src))}};
-    new Function('window','location','document','crypto',src+';setupSheetBalances()')(win,{origin},doc,require('node:crypto').webcrypto);
+    let timeout,logins=0,reads=0,expired=false;
+    const sdk={
+      GoogleAuthProvider:class {addScope(){} static credentialFromResult(){return {accessToken:'sample'}}},
+      initializeAuth:()=>({}),signInWithPopup:async()=>{logins++},signOut:async()=>{}
+    };
+    const fetch=async(url,options)=>{
+      reads++;
+      assert.equal(options.headers.Authorization,'Bearer sample');
+      assert.equal(url.searchParams.getAll('ranges').length,5);
+      if(expired)return {status:401,ok:false};
+      return {ok:true,json:async()=>({valueRanges:[1,2,3,4,5].map(v=>({values:[[v]]}))})};
+    };
+    new Function('window','location','document','crypto','setTimeout','clearTimeout','authSdk','initializeApp','firebaseConfig','fetch',src+';setupSheetBalances()')(
+      win,{origin},doc,require('node:crypto').webcrypto,fn=>timeout=fn,()=>{timeout=null},sdk,()=>({}),{},fetch);
     const read=()=>grid.children.map(c=>c.children[1].textContent);
     function send(i,host='https://test-script.googleusercontent.com'){
       events.message({origin:host,data:{type:'kho-f5',nonce:frames[i].searchParams.get('nonce'),amounts:[1,2,-5,0,null]}});
@@ -38,5 +51,37 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     assert(!events.message);
     ids['balance-disconnect'].onclick();
     assert(read().every(v=>v==='—'));
+    const retry=ids['balance-retry'],connect=ids['balance-connect'];
+    assert.equal(retry.hidden,false);
+    retry.onclick();
+    timeout();
+    assert.equal(connect.hidden,true);
+    assert.equal(frames.length,4);
+    send(2);
+    assert(read().every(v=>v==='—'));
+    timeout();
+    assert.equal(connect.hidden,false);
+    assert.equal(logins,0);
+    events.online();
+    send(4);
+    assert.equal(connect.hidden,true);
+    retry.onclick();
+    timeout(); timeout();
+    await connect.onclick();
+    await retry.onclick();
+    assert.equal(logins,1);
+    assert.equal(reads,2);
+    assert(read()[4].includes('5'));
+    expired=true;
+    await retry.onclick();
+    assert.equal(logins,1);
+    assert(read().every(v=>v==='—'));
+    send(frames.length-1);
+    assert(read()[2].includes('-5'));
+    ids['balance-disconnect'].onclick();
+    events.pagehide();
+    events.pageshow({persisted:true});
+    assert(!events.message);
+    assert.equal(retry.hidden,false);
   });
 }
