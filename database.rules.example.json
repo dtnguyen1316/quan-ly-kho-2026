@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "kho_hang": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'google.com' && (auth.uid == 'REPLACE_WITH_GOOGLE_UID_1' || auth.uid == 'REPLACE_WITH_GOOGLE_UID_2')",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'google.com' && (auth.uid == 'REPLACE_WITH_GOOGLE_UID_1' || auth.uid == 'REPLACE_WITH_GOOGLE_UID_2') && newData.exists()",
+      "products": {
+        "$index": {
+          ".validate": "newData.hasChildren(['id','name','stock']) && (newData.child('id').isString() || newData.child('id').isNumber()) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('stock').isNumber() && newData.child('stock').val() >= 0 && newData.child('stock').val() <= 9007199254740991"
+        }
+      }
+    }
+  }
+}

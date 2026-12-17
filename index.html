@@ -3694,6 +3694,12 @@ function restoreFile(inp){
                 }
                 receipt.items.forEach(item => move(item, item.qty, item.importPrice));
                 if (receipt.fabric?.qty > 0) move(receipt.fabric, -receipt.fabric.qty);
+                // Keep the receipt's price, but only write an actual change to the catalog.
+                for (const op of lines.values()) {
+                    const original = prev.products?.get(op.k);
+                    if (original && op.set.importPrice === JSON.parse(original).importPrice)
+                        delete op.set.importPrice;
+                }
                 const plan = {
                     products: [...lines.values()],
                     history: [{ t:'add', k:keyHist(receipt), v:JSON.parse(canon(receipt)) }]
@@ -3734,6 +3740,12 @@ function restoreFile(inp){
                 const codes = new Set(name === 'products' ? rows.map(p => String(p.code).trim().toLowerCase()) : []);
                 for (const op of plan[name]) {
                     const before = prev[name]?.get(op.k);
+                    if (name === 'products' && op.delta?.stock != null && server.has(op.k)) {
+                        const stock = Number(JSON.parse(server.get(op.k)).stock ?? 0);
+                        const nextStock = stock + op.delta.stock;
+                        if (!Number.isFinite(nextStock) || nextStock > Number.MAX_SAFE_INTEGER)
+                            throw new Error('Tồn kho không hợp lệ hoặc quá lớn: ' + (op.name || op.k));
+                    }
                     if(name==='history' && before && (JSON.parse(before).wageRecord||JSON.parse(before).cutWageRecord))
                         throw Error('Phiếu đã ghi tiền công.');
                     if (op.t === 'add') {
@@ -3747,9 +3759,14 @@ function restoreFile(inp){
                         }
                     } else if (!server.has(op.k)) {
                         throw new Error('Không còn bản ghi trong kho: ' + (op.name || op.k));
-                    } else if (server.get(op.k) !== before &&
-                        (name !== 'products' || op.t === 'del' || adjustments.has(op.k) || op.delta?.stock == null)) {
-                        throw new Error('Dữ liệu vừa thay đổi: ' + (op.name || op.k));
+                    } else if (server.get(op.k) !== before) {
+                        if (name !== 'products' || op.t === 'del' || adjustments.has(op.k) || op.delta?.stock == null)
+                            throw new Error('Dữ liệu vừa thay đổi: ' + (op.name || op.k));
+                        if (op.set?.importPrice !== undefined) {
+                            const price = JSON.parse(server.get(op.k)).importPrice;
+                            if (price !== JSON.parse(before || '{}').importPrice && price !== op.set.importPrice)
+                                throw new Error('Giá nhập vừa thay đổi: ' + (op.name || op.k));
+                        }
                     }
                 }
                 next[field] = applyOps(rows, plan[name], def, conflicts);
@@ -9066,6 +9083,7 @@ html.dark .pd-gain{color:#34d399}html.dark .pd-gain.neg{color:#fb7185}
   function goodsStockTotal(products) {
     return products.filter(goodsFilter()).reduce((total,p)=>total+(Number(p.stock)||0),0);
   }
+  const productCollator = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
   window.renderProducts = function () {
     const tbody = $('products-table-body'); if (!tbody) return;
     $('product-goods-qty').textContent = goodsStockTotal(window.products).toLocaleString('vi-VN');
@@ -9082,7 +9100,7 @@ html.dark .pd-gain{color:#34d399}html.dark .pd-gain.neg{color:#fb7185}
         if (op === 'gt' && !(c > sv)) return false; if (op === 'lt' && !(c < sv)) return false; if (op === 'eq' && !(c === sv)) return false;
       }
       return matchChip(p);
-    }).sort((a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'vi', { sensitivity: 'base', numeric: true }) || String(a.name || '').localeCompare(String(b.name || ''), 'vi', { sensitivity: 'base', numeric: true }));
+    }).sort((a, b) => productCollator.compare(a.category || '', b.category || '') || productCollator.compare(a.name || '', b.name || ''));
     const total = filtered.length, pages = Math.ceil(total / pageSize) || 1;
     if (currentPage > pages) currentPage = pages; if (currentPage < 1) currentPage = 1;
     const start = (currentPage - 1) * pageSize, end = Math.min(start + pageSize, total), rows = filtered.slice(start, end);
