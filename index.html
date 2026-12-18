@@ -3003,7 +3003,7 @@ function restoreFile(inp){
                         <strong id="cr-hoadon-fabric-value">Đang tải…</strong>
                     </div>
                     <div id="cr-hoadon-diff-card" class="cr-hoadon-stock-card cr-hoadon-diff-card">
-                        <div><p class="cr-hoadon-stock-label">Tổng - Hoa Đôn</p><p class="cr-hoadon-stock-note">Đồ + vải web chính − tồn kho hoadon2026</p></div>
+                        <div><p class="cr-hoadon-stock-label">Tổng - Hoa Đôn</p><p class="cr-hoadon-stock-note">Đồ + vải − tồn kho hoadon2026 + gối đầu + 5 số dư</p></div>
                         <strong id="cr-hoadon-diff-value">Đang tính…</strong>
                     </div>
                 </div>
@@ -3658,6 +3658,28 @@ function restoreFile(inp){
         }
 
         // Read only the five balance cells. Keep Google credentials and values in this page only.
+        let productsReceived = false, customersReceived = false;
+        let sheetSum = null, sheetMessage = filePreview || window.Capacitor?.isNativePlatform?.() ? 'Thiếu số dư Sheets' : 'Đang tính…';
+        let mainStock, mainDebt;
+        function renderCombinedTotal() {
+            const el = document.getElementById('cr-hoadon-diff-value');
+            if (!el) return;
+            const stock = window.__hoadon2026Inventory;
+            if (stock?.error) el.textContent = 'Không đọc được kho';
+            else if (!Number.isFinite(sheetSum)) el.textContent = sheetMessage;
+            else if (stock?.loading || ![stock?.value, mainStock, mainDebt].every(Number.isFinite)) el.textContent = 'Đang tính…';
+            else el.textContent = formatVND(mainStock - stock.value + mainDebt + sheetSum);
+        }
+        window.updateCombinedTotal = (sell, debt) => {
+            mainStock = productsReceived ? sell : undefined;
+            mainDebt = customersReceived ? debt : undefined;
+            renderCombinedTotal();
+        };
+        function setSheetSum(sum, message = 'Đang tính…') {
+            sheetSum = sum;
+            sheetMessage = message;
+            renderCombinedTotal();
+        }
         function setupSheetBalances() {
             const fields = [['Hoa','HOA'],['Mẹ','MẸ'],['Ninh','TIỀN NINH'],['MC','MINH CHÂU'],['MV','MINH VY']];
             const sheetId = '1XWOqfJAeuJPhr8QaH1rKFjE-Y54995fx-r-8l0B-Xvg';
@@ -3682,6 +3704,7 @@ function restoreFile(inp){
             const canAutoRead=['https://qualykho2026.web.app','https://dtnguyen1316.github.io'].includes(location.origin);
             let pending=null, stopReader=null, sheetToken=null, sheetAuth=null, hiddenByUser=false;
             function clearBalances(){
+                setSheetSum(null, '—');
                 stopReader?.();
                 pending?.abort();
                 pending=null;
@@ -3697,6 +3720,7 @@ function restoreFile(inp){
                     values[i].textContent=Number.isFinite(n)?money.format(n):'—';
                     values[i].classList.toggle('negative',Number.isFinite(n)&&n<0);
                 });
+                setSheetSum(amounts.every(Number.isFinite) ? amounts.reduce((sum,n)=>sum+n,0) : null, 'Thiếu số dư Sheets');
                 status.textContent='Google Sheets · Đọc lúc '+new Date().toLocaleTimeString('vi-VN')+
                     (amounts.every(Number.isFinite)?'':' · Có ô trống hoặc không phải số');
                 connect.hidden=true;
@@ -3757,6 +3781,7 @@ function restoreFile(inp){
             }
             function readOnEntry(){
                 if(stopReader||pending)return;
+                setSheetSum(null);
                 retry.textContent='Đọc lại';
                 retry.disabled=true;
                 connect.hidden=true;
@@ -3777,6 +3802,7 @@ function restoreFile(inp){
             });
 
             function enableLogin(message){
+                setSheetSum(null, 'Thiếu số dư Sheets');
                 status.textContent=message;
                 retry.hidden=!canAutoRead && !sheetToken;
                 retry.disabled=false;
@@ -3786,6 +3812,7 @@ function restoreFile(inp){
             connect.onclick=()=>readWithGoogle(true);
             async function readWithGoogle(prompt=false){
                 if(pending||stopReader)return;
+                setSheetSum(null);
                 connect.disabled=retry.disabled=true;
                 const request=pending=new AbortController();
                 let timer;
@@ -3853,11 +3880,7 @@ function restoreFile(inp){
                 fabricNote.textContent = state.error ? 'Không đọc được Firebase nguồn' : state.loading ? 'Đang kết nối dữ liệu nguồn' : `${state.fabricCount.toLocaleString('vi-VN')} sản phẩm VẢI TỒN`;
                 fabricAmount.title = state.error ? String(state.error) : '';
             }
-            const diffAmount = document.getElementById('cr-hoadon-diff-value');
-            if (diffAmount) {
-                const localTotal = Number(window.__mainInventorySell);
-                diffAmount.textContent = state.error ? 'Không có dữ liệu' : state.loading || !Number.isFinite(localTotal) ? 'Đang tính…' : fmt(localTotal - (Number(state.value) || 0));
-            }
+            renderCombinedTotal();
         };
         const inventoryName = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase().trim();
         onValue(ref(hoadon2026Db, 'kho_hang/products'), snapshot => {
@@ -4031,6 +4054,7 @@ function restoreFile(inp){
             });
             listen('products', 'kho_hang/products', (snap) => {
                 window.products = asArr(snap.val());
+                productsReceived = true;
                 rebase('products');
                 if(!sheetBalancesStarted){
                     sheetBalancesStarted=true;
@@ -4053,6 +4077,7 @@ function restoreFile(inp){
             });
             listen('customers', 'kho_hang/customers', (snap) => {
                 window.customers = asArr(snap.val());
+                customersReceived = true;
                 rebase('customers');
                 ui('customers', () => { if (typeof window.refreshCustomerViews === 'function') window.refreshCustomerViews(); });
             });
@@ -7761,10 +7786,7 @@ showToast('Đã xuất danh sách tồn kho gọn.');
     $('cr-stock-value').innerText = formatVND(stockSell);
     $('cr-stock-note').innerText = stockQty.toLocaleString('vi-VN') + ' sp tồn · giá nhập ' + formatVND(stockCost);
     $('cr-all-stock-value').innerText = formatVND(allStockSell);
-    const sourceInventory = window.__hoadon2026Inventory || { loading: true };
-    const difference = document.getElementById('cr-hoadon-diff-value');
-    if (difference) difference.textContent = sourceInventory.error ? 'Không có dữ liệu' : sourceInventory.loading || !Number.isFinite(Number(window.__mainInventorySell)) ? 'Đang tính…' : formatVND(allStockSell - (Number(sourceInventory.value) || 0));
-    { let dSum = 0, dCnt = 0; (window.customers || []).filter(c => !crg || (crg === '__none' ? !c.group : c.group === crg)).forEach(c => { const d = Number(c.debt) || 0; if (d > 0) { dSum += d; dCnt++; } }); $('cr-debt-total').innerText = formatVND(dSum); $('cr-debt-note').innerText = dCnt + ' khách còn tiền'; }
+    { let dSum = 0, dCnt = 0; (window.customers || []).filter(c => !crg || (crg === '__none' ? !c.group : c.group === crg)).forEach(c => { const d = Number(c.debt) || 0; if (d > 0) { dSum += d; dCnt++; } }); $('cr-debt-total').innerText = formatVND(dSum); $('cr-debt-note').innerText = dCnt + ' khách còn tiền'; window.updateCombinedTotal?.(allStockSell, dSum); }
 
     // biểu đồ
     $('cr-chart-title').lastElementChild.innerText = CR.mode === 'week' ? 'Doanh thu 7 ngày gần nhất' : CR.mode === 'range' ? 'Doanh thu theo ' + (rMonthly ? 'tháng' : 'ngày') + ' · ' + P.label : CR.mode === 'year' ? 'Doanh thu theo tháng · ' + Y : 'Doanh thu theo ngày · tháng ' + (chartFrom.getMonth() + 1) + '/' + chartFrom.getFullYear();
