@@ -1182,7 +1182,22 @@ table{font-size:14px}th{font-size:12px}
   @media(max-width:767px){body main{padding-inline:0}main .pay button{min-height:42px}}
   @media(prefers-reduced-motion:reduce){body *{transition:none!important;animation:none!important}}
 }
-</style></script>
+@media screen{
+body{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main :is(.card,.panel,.kpi,.res){border-radius:12px;box-shadow:none;border-color:var(--line)}
+main :is(.card,.panel,.res) :is(h2,h3,th){font-weight:600!important;letter-spacing:normal!important;text-transform:none!important}
+main :is(button,input:not([type=checkbox]),select){border-radius:8px}
+main :is(.kpi b,.total,.sum){font-variant-numeric:tabular-nums}
+
+:is(button,input,select,textarea,summary){transition-property:background-color,border-color,color,opacity!important;transition-duration:140ms!important}
+:is(button,input,select,textarea,summary,a,[tabindex]):focus-visible{outline:2px solid #078579!important;outline-offset:2px}
+:is(table,output,strong,b,input){font-variant-numeric:tabular-nums}
+:is(h1,h2,h3,th,button,strong,b){letter-spacing:normal;font-weight:600}
+table th{text-transform:none;letter-spacing:normal}
+table tfoot{border-top:2px solid #168476}
+@media(hover:hover){tbody tr:not([class*="bg-"],[aria-selected=true]):hover>td:not([style*="background"],[class*="bg-"]){background-color:color-mix(in srgb,#138577 7%,transparent)}}
+@media(prefers-reduced-motion:reduce){:is(button,input,select,textarea,summary){transition:none!important}}
+}</style></script>
 
             <!-- TAB: TIỀN THỢ -->
             <section id="tab-wages" class="tab-content hidden">
@@ -2107,9 +2122,24 @@ tr.g td{background:var(--hl);font-size:13.5px;border-bottom:1px solid var(--line
   .chip{min-height:42px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style><style>@media screen{html:root{--bg:#f1f5f7;--card:#fff;--tx:#162e3b;--mut:#516775;--line:#d8e2e7;--pri:#006f63;--head:#102b36;--hl:#e1f4ee;--in:#f4faf9;--inb:#79afa8;--inc:#00584f;--pos:#006f63;--neg:#b82046;--sh:0 2px 4px #12384606}body :is(input,button,summary):focus-visible{outline:3px solid var(--pri);outline-offset:2px}}@media(prefers-color-scheme:dark){html:root{--bg:#0c1921;--card:#152832;--tx:#eff8fa;--mut:#b2c6cf;--line:#334b56;--pri:#79e5cf;--hl:#1a413f;--in:#163638;--inb:#55978e;--inc:#bdfaf1;--pos:#79e5cf;--neg:#ff98ac}}@media(prefers-reduced-motion:reduce){body *{transition:none!important;animation:none!important}}.profit-actions{display:flex;align-items:center;gap:6px;margin-left:auto}.profit-actions button{min-height:36px;padding:5px 10px;font-size:12px}.profit-actions .danger{color:var(--neg)}.res .card{padding:9px}.kpis{gap:6px;margin-bottom:7px}.kpi{padding:7px 10px;border-radius:10px}.kpi small{font-size:10px}.kpi b{font-size:18px}.res table th,.res table td{padding:3px 3px;font-size:12px;line-height:1.15}.res table td:first-child{font-size:12px}.res input{width:78px;padding:3px 4px;min-height:30px;font-size:13px}.res h3{margin:8px 0 3px;font-size:11px}.res h3 input{width:78px;padding:3px}@media(max-width:1199px){.profit-actions{margin-left:0}.toolbar{gap:6px 10px}}@media(max-width:760px){html,body{height:100%;overflow:hidden}header{padding:5px 8px;gap:4px 8px}h1{font-size:14px}.cats button{padding:5px 9px;font-size:11px}.toolbar{padding:5px 8px 0;gap:5px}.profit-actions{margin:0;flex-wrap:wrap}main{padding:5px 8px 8px;gap:6px}.res{top:0;bottom:0;max-height:100dvh;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom);border-radius:12px 12px 0 0}.res.open{max-height:100dvh;transform:none}.res .card{padding:7px}.kpis{gap:5px;margin-bottom:6px}.kpi{padding:5px 8px;border-radius:9px}.kpi small{font-size:9px}.kpi b{font-size:17px}.res table th,.res table td{padding:3px 2px;font-size:11px;line-height:1.2}.res table td:first-child{font-size:11px}.res input{width:70px;padding:2px 3px;min-height:28px;font-size:12px}.res h3{margin:7px 0 3px;font-size:10px}.res h3 input{width:75px;padding:2px}}@media(max-width:760px) and (max-height:760px){.kpi{padding:3px 6px}.kpi b{font-size:15px}.res table th,.res table td{padding:2px 1px}.res h3{margin:4px 0 2px}}</style></head><body>
+</style><style>@media screen{html:root{--bg:#f1f5f7;--card:#fff;--tx:#162e3b;--mut:#516775;--line:#d8e2e7;--pri:#006f63;--head:#102b36;--hl:#e1f4ee;--in:#f4faf9;--inb:#79afa8;--inc:#00584f;--pos:#006f63;--neg:#b82046;--sh:0 2px 4px #12384606}body :is(input,button,summary):focus-visible{outline:3px solid var(--pri);outline-offset:2px}}@media(prefers-color-scheme:dark){html:root{--bg:#0c1921;--card:#152832;--tx:#eff8fa;--mut:#b2c6cf;--line:#334b56;--pri:#79e5cf;--hl:#1a413f;--in:#163638;--inb:#55978e;--inc:#bdfaf1;--pos:#79e5cf;--neg:#ff98ac}}@media(prefers-reduced-motion:reduce){body *{transition:none!important;animation:none!important}}.profit-actions{display:flex;align-items:center;gap:6px;margin-left:auto}.profit-actions button{min-height:36px;padding:5px 10px;font-size:12px}.profit-actions .danger{color:var(--neg)}.res .card{padding:9px}.kpis{gap:6px;margin-bottom:7px}.kpi{padding:7px 10px;border-radius:10px}.kpi small{font-size:10px}.kpi b{font-size:18px}.res table th,.res table td{padding:3px 3px;font-size:12px;line-height:1.15}.res table td:first-child{font-size:12px}.res input{width:78px;padding:3px 4px;min-height:30px;font-size:13px}.res h3{margin:8px 0 3px;font-size:11px}.res h3 input{width:78px;padding:3px}@media(max-width:1199px){.profit-actions{margin-left:0}.toolbar{gap:6px 10px}}@media(max-width:760px){html,body{height:100%;overflow:hidden}header{padding:5px 8px;gap:4px 8px}h1{font-size:14px}.cats button{padding:5px 9px;font-size:11px}.toolbar{padding:5px 8px 0;gap:5px}.profit-actions{margin:0;flex-wrap:wrap}main{padding:5px 8px 8px;gap:6px}.res{top:0;bottom:0;max-height:100dvh;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom);border-radius:12px 12px 0 0}.res.open{max-height:100dvh;transform:none}.res .card{padding:7px}.kpis{gap:5px;margin-bottom:6px}.kpi{padding:5px 8px;border-radius:9px}.kpi small{font-size:9px}.kpi b{font-size:17px}.res table th,.res table td{padding:3px 2px;font-size:11px;line-height:1.2}.res table td:first-child{font-size:11px}.res input{width:70px;padding:2px 3px;min-height:28px;font-size:12px}.res h3{margin:7px 0 3px;font-size:10px}.res h3 input{width:75px;padding:2px}}@media(max-width:760px) and (max-height:760px){.kpi{padding:3px 6px}.kpi b{font-size:15px}.res table th,.res table td{padding:2px 1px}.res h3{margin:4px 0 2px}}</style><style>@media screen{
+body{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main :is(.card,.panel,.kpi,.res){border-radius:12px;box-shadow:none;border-color:var(--line)}
+main :is(.card,.panel,.res) :is(h2,h3,th){font-weight:600!important;letter-spacing:normal!important;text-transform:none!important}
+main :is(button,input:not([type=checkbox]),select){border-radius:8px}
+main :is(.kpi b,.total,.sum){font-variant-numeric:tabular-nums}
+
+:is(button,input,select,textarea,summary){transition-property:background-color,border-color,color,opacity!important;transition-duration:140ms!important}
+:is(button,input,select,textarea,summary,a,[tabindex]):focus-visible{outline:2px solid #078579!important;outline-offset:2px}
+:is(table,output,strong,b,input){font-variant-numeric:tabular-nums}
+:is(h1,h2,h3,th,button,strong,b){letter-spacing:normal;font-weight:600}
+table th{text-transform:none;letter-spacing:normal}
+table tfoot{border-top:2px solid #168476}
+@media(hover:hover){tbody tr:hover>td:not([style*="background"]){background-color:color-mix(in srgb,#138577 7%,transparent)}}
+@media(prefers-reduced-motion:reduce){:is(button,input,select,textarea,summary){transition:none!important}}
+}</style></head><body>
 <header>
-  <h1>🧵 Tính lợi nhuận Tole</h1>
+  <h1>Tính lợi nhuận Tole</h1>
   <div class="cats" id="cats"></div>
 </header>
 <div class="toolbar">
@@ -2341,7 +2371,7 @@ html.dark #tab-fabric{--paper:#132d37;--ink:#e7f5f4;--rule:#34525b}
 #tab-fabric table :is(td,th){padding:12px 16px;text-align:right}
 #tab-fabric table :is(td,th):first-child{text-align:left}
 #tab-fabric #fvsummary button{padding:0;min-height:26px;background:none;border:0;color:inherit;font-weight:700}
-#fvsummary tr:not(.sum) td:last-child{color:#008374;font-weight:750}
+#fvsummary tr:not(.sum) td:last-child{color:#008374;font-weight:600}
 #fvsummary tr:not(.sum) td:last-child:after{content:'›';margin-left:12px}
 #fvsummary .sum{font-size:16px}
 #fvhistory button{margin-left:5px;min-height:34px!important;padding:5px 10px!important}
@@ -3003,8 +3033,8 @@ function restoreFile(inp){
                         <strong id="cr-hoadon-fabric-value">Đang tải…</strong>
                     </div>
                     <div id="cr-hoadon-diff-card" class="cr-hoadon-stock-card cr-hoadon-diff-card">
-                        <div><p class="cr-hoadon-stock-label">Tổng - Hoa Đôn</p><p class="cr-hoadon-stock-note">Đồ + vải − tồn kho hoadon2026 + gối đầu + 5 số dư</p></div>
-                        <strong id="cr-hoadon-diff-value">Đang tính…</strong>
+                        <div><p class="cr-hoadon-stock-label">Tổng - Hoa Đôn</p><p class="cr-hoadon-stock-note">Đồ + vải − hàng Hoa Đôn (không trừ vải) + gối đầu + 5 số dư</p></div>
+                        <strong id="cr-hoadon-diff-value" aria-live="polite" aria-atomic="true">Đang tính…</strong>
                     </div>
                 </div>
 
@@ -3345,12 +3375,12 @@ function restoreFile(inp){
     </div>
 
     <style>
-        .balance-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-        .balance-grid article{background:var(--surface,#fff);border:1px solid var(--line,#dbe4e9);border-radius:12px;padding:9px 12px;min-width:0;container-type:inline-size}
+        .balance-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding:1px;background:var(--line,#dbe4e9);border-radius:12px;overflow:hidden}
+        .balance-grid article{background:var(--surface,#fff);padding:10px 12px;min-width:0;container-type:inline-size}
         .balance-grid h3,.balance-controls{font-size:12px;color:var(--muted,#526575)}
-        .balance-grid strong{display:block;color:var(--brand,#006e62);font-size:clamp(13px,10cqi,20px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+        .balance-grid strong{display:block;margin-top:2px;color:var(--ink,#183343);font-size:clamp(12px,10cqi,18px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
         .balance-grid strong.negative{color:#c24135}
-        html.dark .balance-grid strong{color:#5eead4}
+        html.dark .balance-grid strong{color:#e2eeed}
         html.dark .balance-grid strong.negative{color:#fda4af}
         .balance-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
         #balance-status{margin-right:auto}
@@ -3434,6 +3464,7 @@ function restoreFile(inp){
             window.filePreviewFirebase=preview.compat;
             document.getElementById('sheet-balances')?.setAttribute('hidden','');
             const badge=document.createElement('strong');
+            badge.id='local-preview-note';
             badge.textContent=useSnapshot?'Bản thử · Dữ liệu mẫu':'Bản thử · Lưu trên máy';
             const toggle=document.createElement('button');
             toggle.textContent=useSnapshot?'Mở vùng thử cũ':'Mở dữ liệu mẫu';
@@ -3441,7 +3472,7 @@ function restoreFile(inp){
             toggle.onclick=()=>{location.hash=useSnapshot?'sandbox-empty':'';location.reload()};
             if(useSnapshot||location.hash==='#sandbox-empty')badge.append(toggle);
             badge.style.cssText='display:block;background:#fef3c7;color:#78350f;padding:6px;text-align:center;font-size:13px';
-            document.getElementById('page-title').after(badge);
+            document.getElementById('workspace-header').after(badge);
         }
         const app = filePreview ? null : initializeApp(firebaseConfig);
         import * as authSdk from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -13502,8 +13533,30 @@ dialog article{overflow:auto;max-height:55dvh;margin:14px 0}
 dialog p{white-space:pre-line}dialog h2{margin:0}
 #send,#approve{background:#006b5b;color:white}
 @media(max-width:720px){main{height:calc(100dvh - 145px)}nav button{padding:8px;font-size:13px}td input{font-size:16px}}
-</style><main>
-<nav><select id="book" aria-label="Bảng giá"></select><input id="search" placeholder="Tìm loại đồ hoặc size…" aria-label="Tìm loại đồ"><label><input type="checkbox" id="only"> Chỉ hiện dòng có Tổng SL > 0</label><button id="capture" title="Ảnh bảng nhập hóa đơn MISA / KiotViet">📷 Chụp hình</button><button id="save">Lưu tạm</button><button id="send">Chuyển sang Tạo đơn mới</button><button id="clear">Xóa nhập</button></nav>
+@media screen{
+:host{font-family:"Be Vietnam Pro",system-ui,sans-serif;background:var(--bg,#f3f6f7);color:var(--ink,#172f38)}
+main :is(button,select,input){border-radius:8px}
+main th{font-size:13px;font-weight:600}
+#jump button{border-radius:8px;font-weight:600}
+nav :is(#capture,#clear,#search){color:#253e48}
+:host-context(html.dark) nav :is(#capture,#clear,#book,#search){background:#192f39;color:#e3f1f4;border-color:#48616a}
+:host-context(html.dark) #search::placeholder{color:#aec4ce}
+:host-context(html.dark) section tbody tr td{background:#142932;color:#def0f2;border-color:#334b54}
+:host-context(html.dark) section tbody tr td:first-child,:host-context(html.dark) #jump button{background:hsl(var(--group-hue) 28% 21%);color:hsl(var(--group-hue) 65% 90%);border-color:hsl(var(--group-hue) 35% 40%)}
+:host-context(html.dark) section tbody td input{background:#203943;color:white;border-color:#47626a}
+:host-context(html.dark) #msg{color:#ffc989}
+main :is(.card,.panel){box-shadow:none;border-radius:12px}
+
+:is(button,input,select,textarea,summary){transition-property:background-color,border-color,color,opacity!important;transition-duration:140ms!important}
+:is(button,input,select,textarea,summary,a,[tabindex]):focus-visible{outline:2px solid #078579!important;outline-offset:2px}
+:is(table,output,strong,b,input){font-variant-numeric:tabular-nums}
+:is(h1,h2,h3,th,button,strong,b){letter-spacing:normal;font-weight:600}
+table th{text-transform:none;letter-spacing:normal}
+table tfoot{border-top:2px solid #168476}
+@media(hover:hover){tbody tr:hover>td:not([style*="background"]){background-color:color-mix(in srgb,#138577 7%,transparent)}}
+@media(prefers-reduced-motion:reduce){:is(button,input,select,textarea,summary){transition:none!important}}
+}</style><main>
+<nav><select id="book" aria-label="Bảng giá"></select><input id="search" placeholder="Tìm loại đồ hoặc size…" aria-label="Tìm loại đồ"><label><input type="checkbox" id="only"> Chỉ hiện dòng có Tổng SL > 0</label><button id="capture" title="Ảnh bảng nhập hóa đơn MISA / KiotViet">Chụp hình</button><button id="save">Lưu tạm</button><button id="send">Chuyển sang Tạo đơn mới</button><button id="clear">Xóa nhập</button></nav>
 <div id="jump"></div><section><table><thead></thead><tbody></tbody></table></section>
 <small id="msg" role="status"></small><footer><div>Số lượng<strong id="qty"></strong></div><div id="sum">Tổng cộng<strong id="grand"></strong></div></footer></main>
 <dialog><header><h2></h2><button style="margin-left:auto" id="close">Đóng</button></header><p id="note"></p><article></article><footer></footer><p id="error" role="alert"></p><button type="button" id="copy-draft" class="px-4 py-2 border rounded-lg text-sm font-semibold">Sao chép ảnh</button>
@@ -14384,13 +14437,13 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     fill('#ffffff',0,0,canvas.width,canvas.height);
     fill('#10353f',0,0,1080,180);
     fill('#43d2b5',0,0,12,180);
-    text('KHO & BÁN HÀNG',50,54,26,600,'#84e6cf',700);
+    text('Kho & Bán hàng',50,54,26,600,'#84e6cf',700);
     text('Chốt sổ cuối ngày',50,117,52,630,'#ffffff',700);
     text(day.split('-').reverse().join('/'),1030,117,39,340,'#ffffff',700,true);
     let y=180;
     for(const [label,n,unit] of rows){
       if(sections.has(label)){
-        fill('#e6f5f2',0,y,1080,68);
+        fill('#e6f5f2',0,y,1080,68); fill('#13796e',0,y,1080,2);
         text(sections.get(label),50,y+35,26,980,'#006459',700);
         y+=68;
       }
@@ -14463,14 +14516,14 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     }
     rect('white',0,0,1080,canvas.height);
     rect('#10353f',0,0,1080,144);rect('#43d2b5',0,0,12,144);
-    write('KHO & BÁN HÀNG   /   CHI TIẾT',44,40,750,23,'#84e6cf',true);
+    write('Kho & Bán hàng   /   Chi tiết',44,40,750,23,'#84e6cf',true);
     write('Chốt sổ cuối ngày',44,95,640,46,'white',true);
     write(day.split('-').reverse().join('/'),1036,94,365,38,'white',true,true);
     write('Trang '+page+' / '+count,1036,40,280,23,'#a0e5d6',false,true);
     let y=144;
     for(const l of lines){
       if(l.title){
-        rect('#dff4ee',0,y,1080,l.height);
+        rect('#e6f5f2',0,y,1080,l.height);rect('#13796e',0,y,1080,2);
         write(l.title,44,y+33,990,26,'#006455',true);
       }else if(l.label){
         const highlight=l.label==='Doanh số theo đơn'||l.label==='Doanh thu sau thuế';
@@ -14720,6 +14773,92 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
 <style>
 #workspace-header #header-report{background:#daf4ef;color:#006659;border-radius:10px;flex:none}
 @media(max-width:400px){html body #workspace-header .workspace-actions>button,html body #workspace-header .global-search-wrap{width:36px;min-width:0}}
+</style>
+<style id="ledger-summary">
+.balance-grid:empty{display:none}
+#tab-customer-revenue .cr-hoadon-stock-card{box-shadow:none}
+#tab-customer-revenue #cr-hoadon-diff-card{border-top:3px solid var(--brand,#006e62);padding-block:9px}
+#cr-hoadon-diff-card .cr-hoadon-stock-label{font-weight:700}
+#tab-customer-revenue #cr-hoadon-diff-value{font-size:clamp(16px,1.35vw,21px);font-weight:750}
+@media(min-width:601px) and (max-width:900px){
+.balance-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.balance-grid article{grid-column:span 2}
+.balance-grid article:nth-child(n+4){grid-column:span 3}
+}
+@media(max-width:380px){
+.balance-grid{grid-template-columns:1fr}
+.balance-grid article{display:flex;justify-content:space-between;align-items:center;padding:7px 10px}
+}
+</style>
+<style id="warehouse-interface">
+@media screen {
+html:root{--ledger-line:#d6e1e4;--ledger-wash:#e3f3ef;--ledger-accent:#00675d;--ledger-muted:#506572}
+html:root.dark{--ledger-line:#354b55;--ledger-wash:#1b4142;--ledger-accent:#87e3d1;--ledger-muted:#b2c6cd}
+body{font-variant-numeric:tabular-nums}
+#local-preview-note{flex:none;padding:4px 8px!important;font:500 12px/20px "Be Vietnam Pro",sans-serif!important}
+#local-preview-note button{min-height:24px}
+html body #workspace-header>div:first-child{flex:1 1 auto;min-width:0}
+html body #workspace-header #page-title{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-weight:600!important;letter-spacing:normal!important;min-width:0}
+html body #workspace-header .workspace-actions{gap:8px!important}
+html body header#workspace-header .workspace-actions button.bg-blue-600[aria-label="Tạo đơn nhanh"]{background:var(--ledger-wash)!important;color:var(--ledger-accent)!important;border:1px solid var(--ledger-line)!important}
+html body #sidebar nav .nav-btn{border-radius:8px!important;gap:8px!important;letter-spacing:normal!important;font-weight:500!important}
+#sidebar nav .nav-btn>i{width:20px!important;text-align:center;font-size:16px!important;margin-right:0!important}
+#sidebar nav .nav-btn.bg-blue-600{box-shadow:inset 3px 0 #65d9bf!important;font-weight:600!important}
+html body #main-scroll>.tab-content{font-variant-numeric:tabular-nums}
+#main-scroll .tab-content>:is(.bg-white,.shadow-sm),#main-scroll .tab-content .bg-white.border{border-color:var(--ledger-line)!important;border-radius:12px!important;box-shadow:none!important}
+#main-scroll .tab-content :is(h2,h3,h4,.font-bold,.font-extrabold,.font-black),body dialog :is(h2,h3,strong){font-weight:600!important;letter-spacing:normal!important}
+#main-scroll .tab-content :is(th,label,.uppercase),body dialog th{text-transform:none!important;letter-spacing:normal!important}
+#main-scroll .tab-content :is(th,td){vertical-align:middle;border-color:var(--ledger-line)}
+#main-scroll .tab-content thead th{font-size:12px!important;font-weight:600!important;line-height:1.4}
+#main-scroll .tab-content :is(th,td).text-right{font-variant-numeric:tabular-nums;white-space:nowrap}
+#main-scroll .tab-content :is(select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=color]),button.rounded-lg){border-radius:8px!important}
+#main-scroll .tab-content :is(input,select,textarea)::placeholder{color:var(--ledger-muted);opacity:1}
+#main-scroll .tab-content :is(button,summary):disabled{cursor:not-allowed}
+body :is(dialog,[role=dialog]){font-variant-numeric:tabular-nums}
+body dialog{border-radius:16px;border-color:var(--ledger-line);max-width:calc(100vw - 24px)}
+body dialog::backdrop{background:rgb(12 29 38 / 48%)}
+body :is(dialog,[role=dialog]) :is(button,select,input[type=date]){border-radius:8px}
+#main-scroll #tab-customer-revenue .inventory-ledger .metric-primary{background-image:none!important}
+#main-scroll #tab-customer-revenue .inventory-ledger .metric-primary::after{background-image:none!important}
+#main-scroll #tab-customer-revenue .inventory-ledger>div.bg-white{border-radius:0!important}
+#main-scroll #tab-customer-revenue #cr-chart [data-chart-day] .bg-orange-500{background:#af510d!important}
+html.dark #main-scroll #tab-customer-revenue #cr-chart [data-chart-day] .bg-orange-500{background:#f7b674!important}
+#tab-customer-revenue .inventory-ledger .metric-icon{display:none!important}
+#tab-customer-revenue .inventory-ledger>div{padding:12px 16px!important;border-radius:0!important}
+#tab-customer-revenue .inventory-ledger{border-radius:12px!important;overflow:hidden}
+#tab-customer-revenue .cr-hoadon-stock-note{color:var(--ledger-muted)!important;font-size:12px!important;line-height:1.45}
+#tab-customer-revenue .cr-hoadon-stock-card{padding:12px!important;border-radius:12px!important}
+#tab-customer-revenue #cr-hoadon-diff-value{font-weight:600!important}
+#tab-customer-revenue #cr-chart :is(button,[role=img])>span:first-child>.rounded-t{border-radius:4px 4px 0 0!important;background:var(--ledger-accent)!important}
+#tab-customer-revenue #cr-chart button:hover{background:var(--ledger-wash)!important}
+#cr-chart [data-chart-day]:focus-visible{outline-offset:-2px}
+#main-scroll :is(.wc-total,.rw-summary,tfoot){border-top:2px solid var(--ledger-accent)!important}
+#main-scroll :is(#up-total,#debt-total,#wc-total,#fvtotal,#cart-total,#import-total){letter-spacing:0!important;font-weight:600!important}
+#main-scroll .tab-content :is(.text-xs,.text-sm) i.fa-solid{vertical-align:baseline}
+@media(max-width:1280px){html body #workspace-header .workspace-actions button[aria-label^="Tạo đơn"] span{display:none!important}}
+@media(max-width:767px){
+html body #workspace-header .workspace-actions{gap:4px!important}
+html body #workspace-header #page-title{font-size:15px!important}
+#tab-customer-revenue .inventory-ledger>div{padding:12px!important}
+#main-scroll .tab-content :is(input[type=search],input[type=date],select){min-height:40px}
+body dialog{max-height:calc(100dvh - 24px)}
+}
+@media(max-width:480px){
+html body #workspace-header{display:flex!important;flex-wrap:wrap!important;height:auto!important;gap:4px!important;padding:4px 12px 8px!important}
+html body #workspace-header>div:first-child{flex-basis:100%;gap:8px!important}
+html body #workspace-header .workspace-actions{width:100%;justify-content:space-between}
+}
+
+:is(button,input,select,textarea,summary){transition-property:background-color,border-color,color,opacity!important;transition-duration:140ms!important}
+:is(button,input,select,textarea,summary,a,[tabindex]):focus-visible{outline:2px solid #078579!important;outline-offset:2px}
+:is(table,output,strong,b,input){font-variant-numeric:tabular-nums}
+:is(h1,h2,h3,th,button,strong,b){letter-spacing:normal;font-weight:600}
+table th{text-transform:none;letter-spacing:normal}
+table tfoot{border-top:2px solid #168476}
+@media(hover:hover){tbody tr:hover>td:not([style*="background"]){background-color:color-mix(in srgb,#138577 7%,transparent)}}
+@media(prefers-reduced-motion:reduce){:is(button,input,select,textarea,summary){transition:none!important}}
+
+}
 </style>
 </body>
 </html>

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync('index.html','utf8');
-const src = html.slice(html.indexOf('function setupSheetBalances()'),html.indexOf('let sheetBalancesStarted='));
+const src = 'const filePreview=false;'+html.slice(html.indexOf('let productsReceived = false'),html.indexOf('let sheetBalancesStarted='));
 for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github.io']){
   test('Read balances once on entry and reject stale data on '+origin,async()=>{
     assert.doesNotMatch(src,/setInterval|localStorage|sessionStorage|indexedDB/);
@@ -41,7 +41,9 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     assert(!events.message);
     events.pageshow({persisted:false});
     assert.equal(frames.length,1);
+    assert.equal(ids['cr-hoadon-diff-value'].textContent,'Thiếu số dư Sheets');
     events.pagehide();
+    assert.equal(ids['cr-hoadon-diff-value'].textContent,'—');
     assert(read().every(v=>v==='—'));
     events.pageshow({persisted:true});
     assert.equal(frames.length,2);
