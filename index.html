@@ -297,6 +297,9 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
   .cr-ranks {display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
   #cr-chart .h-3 {height:auto; min-height:1rem}
   #cr-chart > div {padding-bottom:2px}
+  #cr-chart [data-chart-day]{cursor:pointer;border-radius:6px;padding:0;touch-action:manipulation}
+  #cr-chart [data-chart-day]:is(:hover,:focus-visible){background:rgba(13,148,136,.12);outline:2px solid #0d9488;outline-offset:-2px}
+  #cr-detail-title{scroll-margin-top:20px}
   #cr-best,#cr-share {display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:10px}
   .cr-rank-line,.cr-empty {grid-column:1/-1}
   @supports(grid-template-columns:subgrid){
@@ -7565,6 +7568,18 @@ showToast('Đã xuất danh sách tồn kho gọn.');
   }
   const inRange = (d, a, b) => d >= a && d < b;
 
+  $('cr-chart').addEventListener('click',e=>{
+    const point=e.target.closest('[data-chart-day]');
+    if(!point)return;
+    CR.day=point.dataset.chartDay;
+    CR.month=parseDay(CR.day).getMonth();
+    CR.mode='day';
+    renderCustomerRevenue();
+    const heading=$('cr-detail-title');
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+  });
   window.crSetTab = function (t) { CR.tab = t; renderCustomerRevenue(); };
   window.crSetMode = function (m) {
     if(m==='yesterday'){
@@ -7758,11 +7773,18 @@ showToast('Đã xuất danh sách tồn kho gọn.');
     $('cr-chart').innerHTML = `<div class="flex gap-1 md:gap-1.5 items-end" style="min-width:${few ? 0 : nb * (CR.mode === 'range' ? 34 : 22)}px">${buckets.map((v, i) => {
       const h = mx && v ? Math.max(3, v / mx * 100) : 0;
       const isSel = (CR.mode === 'day' && i + 1 === selDay) || i === weekLast;
-      const lbl = CR.mode === 'week' ? (() => { const dd = new Date(chartFrom.getFullYear(), chartFrom.getMonth(), chartFrom.getDate() + i); return pad2(dd.getDate()) + '/' + pad2(dd.getMonth() + 1); })() : CR.mode === 'range' ? (rMonthly ? (() => { const md = new Date(chartFrom.getFullYear(), chartFrom.getMonth() + i, 1); return 'T' + (md.getMonth() + 1) + '/' + String(md.getFullYear()).slice(2); })() : (() => { const dd = new Date(chartFrom.getFullYear(), chartFrom.getMonth(), chartFrom.getDate() + i); return pad2(dd.getDate()) + '/' + pad2(dd.getMonth() + 1); })()) : CR.mode === 'year' ? 'T' + (i + 1) : String(i + 1);
-      return `<div class="flex-1 min-w-0 flex flex-col items-center" role="img" aria-label="${esc(lbl + ': ' + formatVND(v))}" title="${esc(lbl + ': ' + formatVND(v))}">
-        <div class="w-full h-24 flex items-end justify-center">${v ? `<div class="w-full rounded-t ${isSel ? 'bg-orange-500' : 'bg-blue-600'}" style="height:${h.toFixed(1)}%"></div>` : '<div class="w-full border-t border-slate-300"></div>'}</div>
-        <div class="text-[10px] mt-1 ${v ? 'text-slate-700 font-semibold' : 'text-slate-400'}">${lbl}</div>
-        <div class="text-[9px] text-slate-400 h-3 whitespace-nowrap">${few ? (v ? compact(v) : '-') : ''}</div></div>`;
+      const monthly = CR.mode === 'year' || rMonthly;
+      const point = monthly ? new Date(chartFrom.getFullYear(),chartFrom.getMonth()+i,1)
+        : new Date(chartFrom.getFullYear(),chartFrom.getMonth(),chartFrom.getDate()+i);
+      const lbl = monthly ? 'T'+(point.getMonth()+1)+(rMonthly?'/'+String(point.getFullYear()).slice(2):'')
+        : CR.mode==='week'||CR.mode==='range' ? fmtDay(point).slice(0,5) : String(point.getDate());
+      const title = esc((monthly ? lbl : fmtDay(point))+': '+formatVND(v));
+      const bar = `<span class="w-full h-24 flex items-end justify-center">${v ? `<span class="w-full rounded-t ${isSel ? 'bg-orange-500' : 'bg-blue-600'}" style="height:${h.toFixed(1)}%"></span>` : '<span class="w-full border-t border-slate-300"></span>'}</span>
+        <span class="text-[10px] mt-1 ${v ? 'text-slate-700 font-semibold' : 'text-slate-400'}">${lbl}</span>
+        <span class="text-[9px] text-slate-400 h-3 whitespace-nowrap">${few ? (v ? compact(v) : '-') : ''}</span>`;
+      const classes='flex-1 min-w-0 flex flex-col items-center';
+      return monthly ? `<div class="${classes}" role="img" aria-label="${title}" title="${title}">${bar}</div>`
+        : `<button type="button" class="${classes}" data-chart-day="${isoLocalDate(point)}" aria-label="Xem chi tiết ngày ${title}" title="${title}">${bar}</button>`;
     }).join('')}</div>`;
 
     // so sánh kỳ trước
