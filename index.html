@@ -391,7 +391,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                         <div class="flex items-center justify-between">
                             <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Doanh Thu</p>
                             <select id="revenue-card-filter" onchange="onRevenueFilterChange()" class="bg-slate-50 border border-slate-200 text-[11px] rounded px-2 py-1 font-medium text-slate-700 outline-none">
-                                <option value="today" selected>Hôm nay</option>
+                                <option value="today" selected>Hôm nay</option><option value="yesterday">Hôm qua</option>
                                 <option value="week">Tuần này</option>
                                 <option value="month">Tháng này</option>
                                 <option value="quarter">Quý này</option>
@@ -495,7 +495,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                 <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b pb-3">
                         <div><h2 class="font-bold text-slate-800">Sản phẩm bán chạy</h2><span class="text-xs text-slate-500">Xếp theo doanh thu</span></div>
-                        <div class="flex flex-wrap items-center justify-end gap-1.5"><span id="top-range-box" class="hidden"><span class="inline-flex items-center gap-1 text-xs"><input type="date" id="top-from" onchange="renderTopSellers()" aria-label="Từ ngày" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 outline-none"><span>→</span><input type="date" id="top-to" onchange="renderTopSellers()" aria-label="Đến ngày" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 outline-none"></span></span><select id="top-range" onchange="onTopRangeChange()" class="bg-slate-50 border border-slate-200 text-xs rounded-lg px-3 py-2 font-medium text-slate-700 outline-none"><option value="7">7 ngày</option><option value="30" selected>30 ngày</option><option value="90">90 ngày</option><option value="3650">Tất cả</option><option value="range">Khoảng ngày</option></select></div>
+                        <div class="flex flex-wrap items-center justify-end gap-1.5"><span id="top-range-box" class="hidden"><span class="inline-flex items-center gap-1 text-xs"><input type="date" id="top-from" onchange="renderTopSellers()" aria-label="Từ ngày" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 outline-none"><span>→</span><input type="date" id="top-to" onchange="renderTopSellers()" aria-label="Đến ngày" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 outline-none"></span></span><select id="top-range" onchange="onTopRangeChange()" class="bg-slate-50 border border-slate-200 text-xs rounded-lg px-3 py-2 font-medium text-slate-700 outline-none"><option value="7">7 ngày</option><option value="yesterday">Hôm qua</option><option value="30" selected>30 ngày</option><option value="90">90 ngày</option><option value="3650">Tất cả</option><option value="range">Khoảng ngày</option></select></div>
                     </div>
                     <div id="top-sellers" class="divide-y divide-slate-100"></div>
                 </div>
@@ -509,7 +509,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                         <div class="flex flex-wrap items-center gap-2">
                             <div id="rev-range-box" class="hidden"><div class="flex items-center gap-1.5 text-xs"><input type="date" id="rev-range-from" onchange="renderRevenueChart()" aria-label="Từ ngày" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 outline-none"><span>→</span><input type="date" id="rev-range-to" onchange="renderRevenueChart()" aria-label="Đến ngày" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 outline-none"></div></div>
                             <select id="revenue-time-filter" onchange="onRevenueChartFilterChange()" class="bg-slate-50 border border-slate-200 text-xs rounded-lg px-3 py-2 font-medium text-slate-700 outline-none">
-                                <option value="day">Theo Ngày</option>
+                                <option value="day">Theo Ngày</option><option value="yesterday">Hôm qua</option>
                                 <option value="week">Theo Tuần</option>
                                 <option value="month">Theo Tháng</option>
                                 <option value="quarter">Theo Quý</option>
@@ -1528,7 +1528,9 @@ function defDate(c){
   if(m==='month') return (year===now.getFullYear() && smonth===now.getMonth()+1) ? toInputDate(Date.now()) : `${year}-${pad(smonth)}-01`;
   return year===now.getFullYear() ? toInputDate(Date.now()) : `${year}-01-01`;
 }
-function setMode(m){ smode = m; if(sday.slice(0,4)!==String(year)) sday = year+sday.slice(4); render(); }
+function setMode(m){
+  if(m==='yesterday'){smode='day';setSDay(parent.yesterdayVN());return}
+  smode = m; if(sday.slice(0,4)!==String(year)) sday = year+sday.slice(4); render(); }
 function setRange(k,v){ if(!v) return; if(k==='from') sfrom = v; else sto = v; render(); }
 function setSMonth(v){ smonth = +v; render(); }
 function setSDay(v){ if(!v) return; sday = v; year = +v.slice(0,4); smonth = +v.slice(5,7); render(); }
@@ -1777,12 +1779,13 @@ function renderMonthly(rows){
 function renderPbar(c){
   c = c || 'sales';
   const el = document.getElementById('pbar-'+c); if(!el) return;
-  const modes = [['year','Năm'],['month','Tháng'],['day','Ngày'],['range','Khoảng ngày']];
+  const modes = [['year','Năm'],['month','Tháng'],['day','Ngày'],['yesterday','Hôm qua'],['range','Khoảng ngày']];
+  const activeMode=smode==='day'&&sday===parent.yesterdayVN()?'yesterday':smode;
   let ctl = '';
   if(smode==='month') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><select class="sel" onchange="setSMonth(this.value)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===smonth?'selected':''}>Tháng ${i+1}</option>`).join('')}</select><button class="ghost" onclick="shiftP(1)">›</button>`;
   if(smode==='day') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sday}" onchange="setSDay(this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
   if(smode==='range') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sfrom}" onchange="setRange('from',this.value)"><span>→</span><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sto}" onchange="setRange('to',this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
-  el.innerHTML = `<span style="font-size:.85rem;color:var(--muted)">${c==='sales'?'Lọc doanh thu':'Xem theo'}:</span>${modes.map(([m,t])=>`<button class="${m===smode?'':'ghost'}" onclick="setMode('${m}')">${t}</button>`).join('')}${ctl}<span style="font-size:.85rem;color:var(--muted)">${perLabel(c)}</span>${c==='sales'?`<button class="ghost" onclick="exportCsv('sales')">⬇ Xuất CSV</button>`:''}`;
+  el.innerHTML = `<span style="font-size:.85rem;color:var(--muted)">${c==='sales'?'Lọc doanh thu':'Xem theo'}:</span>${modes.map(([m,t])=>`<button class="${m===activeMode?'':'ghost'}" onclick="setMode('${m}')">${t}</button>`).join('')}${ctl}<span style="font-size:.85rem;color:var(--muted)">${perLabel(c)}</span>${c==='sales'?`<button class="ghost" onclick="exportCsv('sales')">⬇ Xuất CSV</button>`:''}`;
 }
 function renderSalesDetail(list, grand){
   const el = document.getElementById('detail-sales'); if(!el) return;
@@ -2466,7 +2469,7 @@ const csv = rows => '\ufeff' + rows.map(r => r.map(x => `"${String(x).replace(/"
 
 /* --- Khung giao diện (cùng phong cách tab Tiền Công Thợ) --- */
 document.getElementById('sub-list').innerHTML = `
-  <div class="toolbar"><div class="yearbar"><button class="ghost" onclick="setYear(year-1)">‹</button><select id="yr" onchange="setYear(+this.value)"></select><button class="ghost" onclick="setYear(year+1)">›</button><div id="tc-period" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button type="button" data-mode="day" onclick="setPeriod('day')">Ngày</button><button type="button" data-mode="week" onclick="setPeriod('week')">7 ngày</button><button type="button" data-mode="month" onclick="setPeriod('month')">Tháng</button><button type="button" data-mode="year" onclick="setPeriod('year')">Năm</button><input id="tc-period-day" type="date" aria-label="Chọn ngày" onchange="setPeriodDate(this.value)"><input id="tc-period-month" type="month" aria-label="Chọn tháng" onchange="setPeriodMonth(this.value)"></div><label style="font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="od" onchange="setOD(this.checked)" style="width:auto"> Chỉ hiện dòng có dữ liệu</label><details class="dd"><summary><i class="fa-solid fa-ellipsis"></i> Công cụ</summary><div class="menu"><button onclick="this.closest('details').open=false;document.getElementById('rf').click()"><i class="fa-solid fa-file-import"></i> Nhập từ file sao lưu .json</button><button onclick="this.closest('details').open=false;exportCsv()"><i class="fa-solid fa-file-csv"></i> Xuất CSV Toa CK</button></div></details></div></div>
+  <div class="toolbar"><div class="yearbar"><button class="ghost" onclick="setYear(year-1)">‹</button><select id="yr" onchange="setYear(+this.value)"></select><button class="ghost" onclick="setYear(year+1)">›</button><div id="tc-period" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button type="button" data-mode="day" onclick="setPeriod('day')">Ngày</button><button type="button" data-mode="yesterday" onclick="setPeriod('yesterday')">Hôm qua</button><button type="button" data-mode="week" onclick="setPeriod('week')">7 ngày</button><button type="button" data-mode="month" onclick="setPeriod('month')">Tháng</button><button type="button" data-mode="year" onclick="setPeriod('year')">Năm</button><input id="tc-period-day" type="date" aria-label="Chọn ngày" onchange="setPeriodDate(this.value)"><input id="tc-period-month" type="month" aria-label="Chọn tháng" onchange="setPeriodMonth(this.value)"></div><label style="font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="od" onchange="setOD(this.checked)" style="width:auto"> Chỉ hiện dòng có dữ liệu</label><details class="dd"><summary><i class="fa-solid fa-ellipsis"></i> Công cụ</summary><div class="menu"><button onclick="this.closest('details').open=false;document.getElementById('rf').click()"><i class="fa-solid fa-file-import"></i> Nhập từ file sao lưu .json</button><button onclick="this.closest('details').open=false;exportCsv()"><i class="fa-solid fa-file-csv"></i> Xuất CSV Toa CK</button></div></details></div></div>
   <div class="summary">
     <div class="card"><small>Số nhân viên</small><b id="cnt">0</b></div>
     <div class="card"><small id="tl">Tổng tiền chưa thanh toán</small><b id="tot" style="color:var(--warn)">0 ₫</b></div>
@@ -2489,7 +2492,10 @@ document.getElementById('sub-list').innerHTML = `
 }
 let periodMode = 'day', periodDay = toInputDate(Date.now()), periodMonth = periodDay.slice(0,7);
 function setYear(y){ if(!Number.isInteger(y)||y<1||y>9999)return; year = y; periodDay = String(y).padStart(4,'0') + periodDay.slice(4); periodMonth = String(y).padStart(4,'0') + periodMonth.slice(4); render(); }
-function setPeriod(mode){ periodMode=mode; render(); }
+function setPeriod(mode){
+  if(mode==='yesterday'){periodMode='day';setPeriodDate(parent.yesterdayVN());return}
+  periodMode=mode;render();
+}
 function setPeriodDate(value){ if(!value)return; periodDay=value; periodMonth=value.slice(0,7); year=Number(value.slice(0,4)); render(); }
 function setPeriodMonth(value){ if(!value)return; periodMonth=value; year=Number(value.slice(0,4)); periodDay=value+'-01'; render(); }
 function setOD(v){ onlyData = v; render(); }
@@ -2640,7 +2646,8 @@ function renderList(hist){
   hist.forEach(h => yrs.add(new Date(h.time).getFullYear()));
   document.getElementById('yr').innerHTML = [...yrs].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===year?'selected':''}>Năm ${y}</option>`).join('');
   document.getElementById('od').checked = onlyData;
-  document.querySelectorAll('#tc-period [data-mode]').forEach(b => b.classList.toggle('ghost', b.dataset.mode !== periodMode));
+  const activeMode=periodMode==='day'&&periodDay===parent.yesterdayVN()?'yesterday':periodMode;
+  document.querySelectorAll('#tc-period [data-mode]').forEach(b => b.classList.toggle('ghost', b.dataset.mode !== activeMode));
   document.getElementById('tc-period-day').hidden = periodMode !== 'day'; document.getElementById('tc-period-day').value = periodDay;
   document.getElementById('tc-period-month').hidden = periodMode !== 'month'; document.getElementById('tc-period-month').value = periodMonth;
   document.getElementById('tl').textContent = 'Tổng tiền chưa thanh toán ' + perNow;
@@ -2845,7 +2852,7 @@ function restoreFile(inp){
                 </div>
                 <div class="up-filters bg-white rounded-xl border border-slate-200 p-3">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <div class="flex flex-wrap gap-1.5"><button type="button" data-u="mode" data-v="all" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Tất cả</button><button type="button" data-u="mode" data-v="year" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Năm</button><button type="button" data-u="mode" data-v="month" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Tháng</button><button type="button" data-u="mode" data-v="day" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Ngày</button><button type="button" data-u="mode" data-v="range" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Khoảng ngày</button></div>
+                        <div class="flex flex-wrap gap-1.5"><button type="button" data-u="mode" data-v="all" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Tất cả</button><button type="button" data-u="mode" data-v="year" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Năm</button><button type="button" data-u="mode" data-v="month" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Tháng</button><button type="button" data-u="mode" data-v="day" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Ngày</button><button type="button" data-u="mode" data-v="yesterday" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Hôm qua</button><button type="button" data-u="mode" data-v="range" class="up-mode px-3 py-1.5 rounded-md font-semibold border">Khoảng ngày</button></div>
                         <select id="up-month" aria-label="Tháng" class="hidden bg-white border border-slate-200 rounded-lg text-xs px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-500"></select>
                         <select id="up-year" aria-label="Năm" class="hidden bg-white border border-slate-200 rounded-lg text-xs px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-500"></select>
                         <input type="date" id="up-day" aria-label="Ngày" class="hidden bg-white border border-slate-200 rounded-md px-2 py-1.5 text-xs outline-none">
@@ -2916,6 +2923,7 @@ function restoreFile(inp){
                         <summary><span>Chốt sổ cuối ngày</span></summary>
                         <div class="work-body">
                             <label>Ngày báo cáo <input type="date" id="close-date"></label>
+                            <button type="button" id="close-yesterday" class="rounded-lg border px-3 py-1.5 font-semibold">Hôm qua</button>
                             <p>Doanh số theo ngày bán. Đơn chưa thanh toán và tiền gối đầu phản ánh trạng thái hiện tại. Nhấn dòng có mũi tên để xem từng khoản.</p>
                             <ul></ul>
                             <div class="ck-tools">
@@ -3000,9 +3008,10 @@ function restoreFile(inp){
                 <!-- PANE: LỌC DOANH THU -->
                 <div id="cr-pane-filter" class="space-y-3">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <div role="group" aria-label="Kỳ doanh thu" class="period-modes flex gap-1.5">
+                        <div role="group" aria-label="Kỳ doanh thu" class="period-modes flex flex-wrap gap-1.5">
                             <button type="button" data-crmode="year" onclick="crSetMode('year')" class="cr-mode px-3 py-1.5 rounded-md font-semibold border">Năm</button>
                             <button type="button" data-crmode="day" onclick="crSetMode('day')" class="cr-mode px-3 py-1.5 rounded-md font-semibold border">Ngày</button>
+                            <button type="button" data-crmode="yesterday" onclick="crSetMode('yesterday')" class="cr-mode px-3 py-1.5 rounded-md font-semibold border">Hôm qua</button>
                             <button type="button" data-crmode="week" onclick="crSetMode('week')" class="cr-mode px-3 py-1.5 rounded-md font-semibold border">7 Ngày</button>
                             <button type="button" data-crmode="month" onclick="crSetMode('month')" class="cr-mode px-3 py-1.5 rounded-md font-semibold border">Tháng</button>
                             <button type="button" data-crmode="range" onclick="crSetMode('range')" class="cr-mode px-3 py-1.5 rounded-md font-semibold border">Khoảng ngày</button>
@@ -4953,8 +4962,17 @@ function getVisibleCategoryChoices() {
             renderRevenueChart();
         }
 
+        // Tính lại ngày Việt Nam mỗi lần bấm, kể cả khi để trang mở qua đêm.
+        function yesterdayVN(now = Date.now()) {
+            return new Date(now + 7 * 3600000 - 86400000).toISOString().slice(0, 10);
+        }
         function isoLocalDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
         function onRevenueChartFilterChange() {
+            const select=document.getElementById('revenue-time-filter');
+            if(select.value==='yesterday'){
+                document.getElementById('rev-range-from').value=document.getElementById('rev-range-to').value=yesterdayVN();
+                select.value='range';
+            }
             const isRange = document.getElementById('revenue-time-filter').value === 'range';
             document.getElementById('rev-range-box').classList.toggle('hidden', !isRange);
             if (isRange) {
@@ -6909,6 +6927,11 @@ showToast('Đã xuất danh sách tồn kho gọn.');
             el.innerText = n; el.classList.toggle('hidden', n === 0);
         }
         function onTopRangeChange() {
+            const select=document.getElementById('top-range');
+            if(select.value==='yesterday'){
+                document.getElementById('top-from').value=document.getElementById('top-to').value=yesterdayVN();
+                select.value='range';
+            }
             const isRange = document.getElementById('top-range').value === 'range';
             document.getElementById('top-range-box').classList.toggle('hidden', !isRange);
             if (isRange) {
@@ -7123,6 +7146,10 @@ showToast('Đã xuất danh sách tồn kho gọn.');
 
   /* ---------- Tổng doanh thu theo ngày (tổng quan) ---------- */
   window.onRevenueFilterChange = function () {
+    if($('revenue-card-filter').value==='yesterday'){
+      $('revenue-date-from').value=yesterdayVN();
+      $('revenue-card-filter').value='day';
+    }
     const v = $('revenue-card-filter').value;
     const map = { day: ['revenue-date-from'], range: ['revenue-date-from', 'revenue-date-sep', 'revenue-date-to'], pmonth: ['revenue-month'], pyear: ['revenue-year'] };
     const show = map[v] || [];
@@ -7539,7 +7566,15 @@ showToast('Đã xuất danh sách tồn kho gọn.');
   const inRange = (d, a, b) => d >= a && d < b;
 
   window.crSetTab = function (t) { CR.tab = t; renderCustomerRevenue(); };
-  window.crSetMode = function (m) { CR.mode = m; renderCustomerRevenue(); };
+  window.crSetMode = function (m) {
+    if(m==='yesterday'){
+      CR.day=yesterdayVN();
+      CR.month=Number(CR.day.slice(5,7))-1;
+      m='day';
+    }
+    CR.mode=m;
+    renderCustomerRevenue();
+  };
   window.crYearChange = function () {
     if (CR.mode === 'day') { const d = parseDay(CR.day); CR.day = $('cr-year').value + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
     renderCustomerRevenue();
@@ -7628,7 +7663,12 @@ showToast('Đã xuất danh sách tồn kho gọn.');
 
     // trạng thái nút / ô nhập
     const act = 'bg-blue-600 text-white border-blue-600', off = 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
-    document.querySelectorAll('.cr-mode').forEach(b => { b.className = 'cr-mode px-3 py-1.5 rounded-md font-semibold border ' + (b.dataset.crmode === CR.mode ? act : off); b.setAttribute('aria-pressed', b.dataset.crmode === CR.mode); });
+    const activePeriod=CR.mode==='day'&&CR.day===yesterdayVN()?'yesterday':CR.mode;
+    document.querySelectorAll('.cr-mode').forEach(b => {
+      const selected=b.dataset.crmode===activePeriod;
+      b.className='cr-mode px-3 py-1.5 rounded-md font-semibold border '+(selected?act:off);
+      b.setAttribute('aria-pressed',selected);
+    });
     ['list', 'filter'].forEach(t => {
       const b = $('cr-tabbtn-' + t); b.className = 'app-segment-item'; b.classList.toggle('on', CR.tab === t); b.setAttribute('aria-pressed', CR.tab === t);
       $('cr-pane-' + t).classList.toggle('hidden', CR.tab !== t);
@@ -8366,7 +8406,12 @@ html.dark .up-head{color:#94a3b8}
     set('up-group', '<option value="">Tất cả nhóm</option>' + gs.map(g => '<option value="' + E(g) + '">' + E(g) + '</option>').join('') + '<option value="__none">Chưa phân nhóm</option>', U.group);
     set('up-status', '<option value="">Mọi toa chưa thanh toán</option><option value="debt">Đã tính vào Tiền Gối Đầu</option><option value="nodebt">Không nằm trong Tiền Gối Đầu</option>', U.status);
     const act = 'bg-blue-600 text-white border-blue-600', off = 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
-    document.querySelectorAll('#tab-unpaid .up-mode').forEach(b => { b.className = 'up-mode px-3 py-1.5 rounded-md font-semibold border ' + (b.dataset.v === U.mode ? act : off); });
+    const activePeriod=U.mode==='day'&&U.day===yesterdayVN()?'yesterday':U.mode;
+    document.querySelectorAll('#tab-unpaid .up-mode').forEach(b=>{
+      const selected=b.dataset.v===activePeriod;
+      b.className='up-mode px-3 py-1.5 rounded-md font-semibold border '+(selected?act:off);
+      b.setAttribute('aria-pressed',selected);
+    });
     $('up-year').classList.toggle('hidden', !(U.mode === 'year' || U.mode === 'month'));
     $('up-month').classList.toggle('hidden', U.mode !== 'month');
     $('up-day').classList.toggle('hidden', U.mode !== 'day'); $('up-day').value = U.day;
@@ -8449,7 +8494,14 @@ html.dark .up-head{color:#94a3b8}
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#tab-unpaid [data-u]'); if (!b) return;
     const a = b.dataset.u;
-    if (a === 'mode') { U.mode = b.dataset.v; rerender(); }
+    if (a === 'mode') {
+      U.mode=b.dataset.v;
+      if(U.mode==='yesterday'){
+        U.day=yesterdayVN();U.mode='day';
+        U.year=Number(U.day.slice(0,4));U.month=Number(U.day.slice(5,7))-1;
+      }
+      rerender();
+    }
     else if (a === 'view') { U.view = b.dataset.v; rerender(); }
     else if (a === 'page') { U.page += Number(b.dataset.d); window.renderUnpaid(); }
     else if (a === 'csv') exportCsv();
@@ -9025,8 +9077,9 @@ html.dark .up-head{color:#94a3b8}
     box.innerHTML = `
       <div class="rng"><i class="fa-regular fa-calendar"></i>
         <input type="date" data-k="from" aria-label="Từ ngày"><span class="sep">→</span><input type="date" data-k="to" aria-label="Đến ngày"></div>
-      <div class="chips">
+      <div class="chips rfchips">
         <button type="button" class="rfchip" data-k="p" data-p="today">Hôm nay</button>
+        <button type="button" class="rfchip" data-k="p" data-p="yesterday">Hôm qua</button>
         <button type="button" class="rfchip" data-k="p" data-p="7">7 ngày</button>
         <button type="button" class="rfchip" data-k="p" data-p="month">Tháng này</button>
         <button type="button" class="rfchip" data-k="p" data-p="lastmonth">Tháng trước</button>
@@ -9048,11 +9101,13 @@ html.dark .up-head{color:#94a3b8}
       const mark = () => { const f = fi.value, t = ti.value, n = new Date(), td = ymd(n);
         const w = new Date(n); w.setDate(n.getDate() - 6);
         const m1 = ymd(new Date(n.getFullYear(), n.getMonth(), 1)), l1 = ymd(new Date(n.getFullYear(), n.getMonth() - 1, 1)), l2 = ymd(new Date(n.getFullYear(), n.getMonth(), 0));
-        const map = { today: [td, td], 7: [ymd(w), td], month: [m1, td], lastmonth: [l1, l2] };
+        const yesterday=yesterdayVN();
+        const map = { today: [td, td], yesterday:[yesterday,yesterday], 7: [ymd(w), td], month: [m1, td], lastmonth: [l1, l2] };
         box.querySelectorAll('.rfchip').forEach(c => { const r = map[c.dataset.p]; c.classList.toggle('on', !!f && f === r[0] && t === r[1]); }); };
       box._mark = mark;
       if (b.dataset.k === 'p') {
         const n = new Date(), p = b.dataset.p; let a = new Date(n), z = new Date(n);
+        if (p === 'yesterday') { fi.value=ti.value=yesterdayVN(); mark(); rerender(); return; }
         if (p === '7') a.setDate(n.getDate() - 6);
         else if (p === 'month') a = new Date(n.getFullYear(), n.getMonth(), 1);
         else if (p === 'lastmonth') { a = new Date(n.getFullYear(), n.getMonth() - 1, 1); z = new Date(n.getFullYear(), n.getMonth(), 0); }
@@ -14295,7 +14350,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     text('Công nợ và trạng thái thanh toán tính đến '+stamp.toLocaleString('vi-VN'),50,y+48,25,980,'#526875');
     return canvas;
   }
-  function reportPages(rows,data,showNames){
+  function reportPages(rows,data,showNames,showTransferNames){
     const fmt=n=>(Number(n)||0).toLocaleString('vi-VN');
     const groups=[
       ['Bán hàng',rows.slice(0,4),data.orders,'Đơn bán'],
@@ -14324,7 +14379,8 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
         if(used+94>3650){next();add({...heading,title:heading.title+'  ·  TIẾP THEO'})}
         const clock=new Date(Number(item.time)).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
         const sale=items===data.orders,stock=items===data.imports;
-        const person=showNames&&(item.partner||item.empName);
+        const transfer=items===data.transfers||items===data.reconciled;
+        const person=(transfer?showTransferNames:showNames)&&(item.partner||item.empName);
         const code=item.orderId||kind+' '+(index+1);
         const meta=[code];
         if(item.quantity!=null)meta.push(fmt(item.quantity)+' sp');
@@ -14370,7 +14426,9 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
       }else{
         if(l.shade)rect('#f3f7f9',0,y,1080,l.height);
         write(l.clock,44,y+47,94,25,'#506977');
-        write(l.name,154,y+(l.info?31:47),530,28,'#153442',true);
+        ctx.font='700 28px Arial, sans-serif';
+        const nameSize=Math.max(22,Math.min(28,Math.floor(530*28/ctx.measureText(l.name).width)));
+        write(l.name,154,y+(l.info?31:47),530,nameSize,'#153442',true);
         if(l.info)write(l.info,154,y+66,535,23,'#486472');
         write(l.value,1036,y+(l.status?31:47),340,28,'#153442',true,true);
         if(l.status)write(l.status,1036,y+66,340,23,l.unpaid?'#a34709':'#007160',true,true);
@@ -14386,12 +14444,14 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     dialog.setAttribute('aria-labelledby','preview-day-title');
     dialog.innerHTML=`<header><strong id="preview-day-title">Ảnh chốt sổ cuối ngày</strong><button type="button">Đóng</button></header>
       <div class="report-tools"><select aria-label="Nội dung ảnh"><option value="full">Chi tiết</option><option value="summary">Tổng hợp</option></select>
-      <label><input type="checkbox"> Hiện tên</label>
+      <label><input type="checkbox" checked> Tên khách và thợ</label>
+      <label><input type="checkbox"> Tên Toa CK</label>
       <div class="report-pages"><button aria-label="Trang trước">‹</button><span></span><button aria-label="Trang sau">›</button></div></div>
       <div class="report-sheet"></div>
       <footer><button type="button" aria-live="polite">Sao chép ảnh</button><button type="button">Tải PNG</button></footer>`;
     const [close,prev,next,copy,save]=dialog.querySelectorAll('button');
-    const mode=dialog.querySelector('select'),names=dialog.querySelector('input'),sheet=dialog.querySelector('.report-sheet');
+    const mode=dialog.querySelector('select'),sheet=dialog.querySelector('.report-sheet');
+    const [names,transferNames]=dialog.querySelectorAll('input');
     let pages,index,canvas,file;
     function draw(){
       const full=mode.value==='full',multiple=full&&pages.length>1;
@@ -14402,15 +14462,14 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
       const alt=full?current.map(l=>[l.title,l.label,l.clock,l.name,l.info,l.value,l.status].filter(Boolean).join(' ')):rows.map(r=>r.join(' '));
       canvas.setAttribute('aria-label',day.split('-').reverse().join('/')+' · '+alt.join(' · '));
       sheet.replaceChildren(canvas);sheet.scrollTop=0;
-      names.parentElement.hidden=!full;
-      names.parentElement.style.display=full?'':'none';
+      for(const control of [names,transferNames])control.parentElement.style.display=full?'':'none';
       prev.parentElement.hidden=!multiple;
       prev.nextElementSibling.textContent=(index+1)+' / '+pages.length;
       prev.disabled=index===0;next.disabled=index>=pages.length-1;
       save.textContent=multiple?'Tải trang '+(index+1):'Tải PNG';
     }
-    function rebuild(){pages=reportPages(rows,data,names.checked);index=0;draw()}
-    mode.onchange=names.onchange=rebuild;
+    function rebuild(){pages=reportPages(rows,data,names.checked,transferNames.checked);index=0;draw()}
+    mode.onchange=names.onchange=transferNames.onchange=rebuild;
     prev.onclick=()=>{index--;draw()};next.onclick=()=>{index++;draw()};
     close.onclick=()=>dialog.close();
     copy.onclick=()=>copyPng(()=>canvas,copy,file);
@@ -14500,6 +14559,10 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     refreshClose();
   };
   date.onchange=()=>refreshClose();
+  document.getElementById('close-yesterday').onclick=()=>{
+    date.value=yesterdayVN();
+    refreshClose();
+  };
   download.onclick=()=>{
     const rows=refreshClose();
     if(!rows)return;
