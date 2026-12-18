@@ -14078,7 +14078,11 @@ html.dark #fabric-overview>div+div{border-color:#356059}
 #close-preview .report-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 #close-preview .report-tools select{border:1px solid #95b5b4;border-radius:8px;padding:7px;background:inherit;color:inherit}
 #close-preview .report-tools label{display:flex;align-items:center;gap:6px}
-#close-preview .report-tools input{width:17px;height:17px;accent-color:#007565}
+#close-preview .report-tools input[type=checkbox]{width:17px;height:17px;accent-color:#007565}
+#close-preview .report-date{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+#close-preview .report-date input{width:142px;height:38px;border:1px solid #95b5b4;border-radius:8px;background:transparent;color:inherit;padding:6px}
+#close-preview .report-date button{min-height:38px;padding:6px 9px}
+#close-preview .report-date button[aria-pressed=true]{background:#006e60;color:white}
 #close-preview .report-pages{margin-left:auto;display:flex;gap:6px;align-items:center}
 #close-preview .report-pages[hidden]{display:none}
 #close-preview button:disabled{opacity:.45}
@@ -14270,11 +14274,16 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     const start=new Date(date+'T00:00:00'),end=new Date(start);
     end.setDate(end.getDate()+1);
     const within=t=>Number(t)>=+start&&Number(t)<+end;
-    const records=history.filter(h=>h&&within(h.timestamp)&&!h.adjust&&!String(h.id).startsWith('ADJQ-'));
+    const removed=h=>h.deleted||h.isDeleted||h.deletedAt||h.cancelled;
+    const records=history.filter(h=>h&&!removed(h)&&within(h.timestamp)&&!h.adjust&&!String(h.id).startsWith('ADJQ-'));
     const sales=records.filter(h=>h.type==='EXPORT'),imports=records.filter(h=>h.type==='IMPORT');
     const sum=(rows,get)=>rows.reduce((n,r)=>n+(Number(get(r))||0),0);
     const qty=h=>Array.isArray(h.items)&&h.items.length?sum(h.items,i=>i?.qty):h.totalQty;
-    const events=Object.values(logs).filter(h=>h&&within(h.time));
+    // Khoản có thể bị xóa sau ngày ghi. Hoàn tác xóa sẽ gỡ bản ghi deleted.
+    const entries=Object.values(logs).filter(Boolean);
+    const paymentKey=h=>(h.coll||'employees')+':'+h.pid;
+    const deleted=new Set(entries.filter(h=>h.type==='deleted'&&h.pid).map(paymentKey));
+    const events=entries.filter(h=>within(h.time)&&!removed(h)&&(!h.pid||!deleted.has(paymentKey(h))));
     const matching=(coll,type)=>events.filter(h=>(h.coll||'employees')===coll&&h.type===type);
     const amounts=(coll,type)=>sum(matching(coll,type),h=>h.amount);
     const addedCK=matching('employees','add');
@@ -14439,19 +14448,46 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     return canvas;
   }
   function previewReport(rows,day,data){
-    const stamp=new Date(),dialog=document.createElement('dialog');
+    let stamp=new Date();
+    const dialog=document.createElement('dialog');
     dialog.id='close-preview';
     dialog.setAttribute('aria-labelledby','preview-day-title');
     dialog.innerHTML=`<header><strong id="preview-day-title">Ảnh chốt sổ cuối ngày</strong><button type="button">Đóng</button></header>
+      <div class="report-date"><input type="date" aria-label="Chọn ngày chốt sổ" required>
+        <button type="button">Hôm qua</button><button type="button">Hôm nay</button></div>
       <div class="report-tools"><select aria-label="Nội dung ảnh"><option value="full" selected>Chi tiết</option><option value="summary">Tổng hợp</option></select>
       <label><input type="checkbox" checked> Tên khách và thợ</label>
-      <label><input type="checkbox" checked> Tên Toa CK</label>
+      <label><input type="checkbox" id="close-show-ck" checked> Tên Toa CK</label>
       <div class="report-pages"><button aria-label="Trang trước">‹</button><span></span><button aria-label="Trang sau">›</button></div></div>
       <div class="report-sheet"></div>
       <footer><button type="button" aria-live="polite">Sao chép ảnh</button><button type="button">Tải PNG</button></footer>`;
-    const [close,prev,next,copy,save]=dialog.querySelectorAll('button');
+    const [close,yesterday,today,prev,next,copy,save]=dialog.querySelectorAll('button');
     const mode=dialog.querySelector('select'),sheet=dialog.querySelector('.report-sheet');
-    const [names,transferNames]=dialog.querySelectorAll('input');
+    const names=dialog.querySelector('input[type=checkbox]'),transferNames=dialog.querySelector('#close-show-ck');
+    const picker=dialog.querySelector('input[type=date]');
+    function syncPicker(){
+      picker.max=date.max;
+      picker.value=day;
+      yesterday.setAttribute('aria-pressed',day===yesterdayVN());
+      today.setAttribute('aria-pressed',day===picker.max);
+    }
+    function changeDay(value,keepPage=false){
+      if(!value||value>isoLocalDate(new Date())){syncPicker();return}
+      const nextData={};
+      date.value=value;
+      const nextRows=refreshClose(nextData);
+      if(!nextRows){
+        date.value=day;syncPicker();refreshClose();
+        showToast('Chưa tải được số liệu ngày đã chọn.','error');
+        return;
+      }
+      day=value;rows=nextRows;data=nextData;stamp=new Date();
+      syncPicker();rebuild(keepPage);
+    }
+    syncPicker();
+    picker.onchange=()=>changeDay(picker.value);
+    yesterday.onclick=()=>changeDay(yesterdayVN());
+    today.onclick=()=>changeDay(isoLocalDate(new Date()));
     let pages,index,canvas,file;
     function draw(){
       const full=mode.value==='full',multiple=full&&pages.length>1;
@@ -14459,7 +14495,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
       canvas=full?detailCanvas(current,day,stamp,index+1,pages.length):dailyReportCanvas(rows,day,stamp);
       file='chot-so-'+day+(multiple?'-'+(index+1)+'-'+pages.length:'')+'.png';
       canvas.setAttribute('role','img');
-      const alt=full?current.map(l=>[l.title,l.label,l.clock,l.name,l.info,l.value,l.status].filter(Boolean).join(' ')):rows.map(r=>r.join(' '));
+      const alt=full?current.map(l=>[l.title,l.label,l.clock,l.name,l.info,l.value,l.status].filter(Boolean).join(' ')):rows.map(([label,n,unit])=>[label,n.toLocaleString('vi-VN'),unit].join(' '));
       canvas.setAttribute('aria-label',day.split('-').reverse().join('/')+' · '+alt.join(' · '));
       sheet.replaceChildren(canvas);sheet.scrollTop=0;
       for(const control of [names,transferNames])control.parentElement.style.display=full?'':'none';
@@ -14468,8 +14504,13 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
       prev.disabled=index===0;next.disabled=index>=pages.length-1;
       save.textContent=multiple?'Tải trang '+(index+1):'Tải PNG';
     }
-    function rebuild(){pages=reportPages(rows,data,names.checked,transferNames.checked);index=0;draw()}
-    mode.onchange=names.onchange=transferNames.onchange=rebuild;
+    function rebuild(keepPage=false){
+      const scroll=keepPage?sheet.scrollTop:0;
+      pages=reportPages(rows,data,names.checked,transferNames.checked);
+      index=keepPage?Math.min(index,pages.length-1):0;
+      draw();sheet.scrollTop=scroll;
+    }
+    mode.onchange=names.onchange=transferNames.onchange=()=>rebuild();
     prev.onclick=()=>{index--;draw()};next.onclick=()=>{index++;draw()};
     close.onclick=()=>dialog.close();
     copy.onclick=()=>copyPng(()=>canvas,copy,file);
@@ -14480,8 +14521,15 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
         else save.textContent='Lỗi tạo ảnh, thử lại';
       },'image/png');
     };
-    dialog.onclose=()=>dialog.remove();
+    const refreshPreview=()=>{if(dialog.open)changeDay(day,true)};
+    dialog.onclose=()=>{
+      document.removeEventListener('app:data-changed',refreshPreview);
+      document.removeEventListener('wages:data-changed',refreshPreview);
+      dialog.remove();
+    };
     rebuild();document.body.append(dialog);dialog.showModal();
+    document.addEventListener('app:data-changed',refreshPreview);
+    document.addEventListener('wages:data-changed',refreshPreview);
   }
   photo.onclick=()=>{
     try{
