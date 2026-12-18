@@ -3370,7 +3370,7 @@ function restoreFile(inp){
         };
         // Local file preview: keep all writes in a separate browser store.
         function createPreviewStore(storage,seed) {
-            const key = seed ? 'trinh.file-preview.snapshot.20261217' : 'trinh.file-preview.v1';
+            const key = seed ? (globalThis.localDemoKey || 'trinh.file-preview.snapshot.20261217') : 'trinh.file-preview.v1';
             if(seed && storage.getItem(key)==null)storage.setItem(key,JSON.stringify(seed));
             const listeners = new Set();
             const load = () => JSON.parse(storage.getItem(key) || '{"kho_hang":{"fabricLedger":{"base2026":{}}}}');
@@ -3422,7 +3422,7 @@ function restoreFile(inp){
             window.filePreviewFirebase=preview.compat;
             document.getElementById('sheet-balances')?.setAttribute('hidden','');
             const badge=document.createElement('strong');
-            badge.textContent=useSnapshot?'Bản thử · Kho 17/12 · Lương 05/12':'Bản thử · Lưu trên máy';
+            badge.textContent=useSnapshot?'Bản thử · Dữ liệu mẫu':'Bản thử · Lưu trên máy';
             const toggle=document.createElement('button');
             toggle.textContent=useSnapshot?'Mở vùng thử cũ':'Mở dữ liệu mẫu';
             toggle.style.cssText='margin-left:10px;text-decoration:underline';
@@ -7304,6 +7304,10 @@ showToast('Đã xuất danh sách tồn kho gọn.');
     if (tax > 0) return gross - tax;
     return taxedSet.has(key) ? Math.round(gross * factor) : gross;
   }
+  window.dailyNetSales = orders => {
+    const tax=getTaxConfig(),taxed=new Set(tax.ids);
+    return orders.reduce((total,o)=>total+netOrderRevenue(o,customerKeyOf(o).key,taxed,tax.factor),0);
+  };
   window.renderCustomers = function () {
     const tbody = $('customers-table-body'); if (!tbody) return;
     if (window.CG) CG.renderChips();
@@ -14013,7 +14017,16 @@ html.dark #fabric-overview>div+div{border-color:#356059}
 #close-preview button{min-height:42px;padding:8px 12px;border-radius:9px;background:#e5f3f1;color:#00584e;font-weight:600}
 #close-preview footer button{flex:1}
 #close-preview footer button:first-child{background:#006e60;color:white}
-#close-preview canvas{display:block;width:100%;height:auto;max-height:calc(94dvh - 136px);object-fit:contain;margin:10px auto}
+#close-preview[open]{display:flex;flex-direction:column;gap:10px}
+#close-preview .report-sheet{overflow:auto;border:1px solid #dbe6ea;border-radius:10px;min-height:0}
+#close-preview canvas{display:block;width:100%;height:auto}
+#close-preview .report-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+#close-preview .report-tools select{border:1px solid #95b5b4;border-radius:8px;padding:7px;background:inherit;color:inherit}
+#close-preview .report-tools label{display:flex;align-items:center;gap:6px}
+#close-preview .report-tools input{width:17px;height:17px;accent-color:#007565}
+#close-preview .report-pages{margin-left:auto;display:flex;gap:6px;align-items:center}
+#close-preview .report-pages[hidden]{display:none}
+#close-preview button:disabled{opacity:.45}
 #close-day li{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
 #close-day li strong{white-space:nowrap}
 #close-day .close-breakdown{width:100%;min-width:0}
@@ -14198,7 +14211,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     list.dataset.signature=signature;
     updateBatch();
   }
-  function dailySummary(date,history,clients,logs,details=new Map()){
+  function dailySummary(date,history,clients,logs,details=new Map(),photoData){
     const start=new Date(date+'T00:00:00'),end=new Date(start);
     end.setDate(end.getDate()+1);
     const within=t=>Number(t)>=+start&&Number(t)<+end;
@@ -14212,6 +14225,16 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     const addedCK=matching('employees','add');
     const orders=sales.map(h=>({time:h.timestamp,orderId:h.id||'—',partner:h.partner||'Khách lẻ',
       quantity:qty(h),paid:!!h.paid,amount:Number(h.total)||0}));
+    if(photoData){
+      photoData.net=window.dailyNetSales(sales);
+      photoData.orders=orders;
+      photoData.imports=imports.map(h=>({time:h.timestamp,orderId:h.id,partner:h.partner,amount:h.total,
+        quantity:qty(h),fabric:h.fabric?.qty}));
+      photoData.wages=matching('workers','add');
+      photoData.paid=matching('workers','paid');
+      photoData.transfers=addedCK;
+      photoData.reconciled=matching('employees','paid');
+    }
     function detailed(label,entries,countUnit){
       details.set(label,entries);
       return [label,countUnit?entries.length:sum(entries,h=>h.amount),countUnit||'₫'];
@@ -14272,31 +14295,140 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     text('Công nợ và trạng thái thanh toán tính đến '+stamp.toLocaleString('vi-VN'),50,y+48,25,980,'#526875');
     return canvas;
   }
-  function previewReport(rows,day){
-    const canvas=dailyReportCanvas(rows,day,new Date());
-    const file='chot-so-'+day+'.png';
-    const dialog=document.createElement('dialog');
+  function reportPages(rows,data,showNames){
+    const fmt=n=>(Number(n)||0).toLocaleString('vi-VN');
+    const groups=[
+      ['Bán hàng',rows.slice(0,4),data.orders,'Đơn bán'],
+      ['Nhập kho',rows.slice(4,7),data.imports,'Phiếu nhập'],
+      ['Tiền công',[rows[7]],data.wages,'Ghi thêm'],
+      ['Thanh toán công',[rows[8]],data.paid,'Đã trả'],
+      ['Toa CK',rows.slice(9,11),data.transfers,'Ghi thêm'],
+      ['Đối soát chuyển khoản',[rows[11]],data.reconciled,'Đã đối soát'],
+      ['Công nợ hiện tại',[rows[12]],[]]
+    ];
+    groups[0][1].splice(3,0,['Doanh thu sau thuế',data.net,'₫']);
+    const unpaid=data.orders.filter(o=>!o.paid).length;
+    groups[0][1].push(['Đơn chưa thanh toán',unpaid,'đơn']);
+    // Giới hạn chiều cao để thiết bị di động có thể xuất PNG, không cắt giữa một khoản.
+    const pages=[[]];
+    let used=0;
+    function add(row){pages[pages.length-1].push(row);used+=row.height}
+    function next(){pages.push([]);used=0}
+    for(const [title,metrics,items,kind] of groups){
+      const heading={title:title.toUpperCase(),height:64};
+      if(used+64+metrics.length*64+(items.length?94:0)>3650)next();
+      add(heading);
+      for(const [label,n,unit] of metrics)add({label,value:fmt(n)+' '+unit,height:64});
+      const ordered=[...items].sort((a,b)=>Number(a.time)-Number(b.time));
+      ordered.forEach((item,index)=>{
+        if(used+94>3650){next();add({...heading,title:heading.title+'  ·  TIẾP THEO'})}
+        const clock=new Date(Number(item.time)).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+        const sale=items===data.orders,stock=items===data.imports;
+        const person=showNames&&(item.partner||item.empName);
+        const code=item.orderId||kind+' '+(index+1);
+        const meta=[code];
+        if(item.quantity!=null)meta.push(fmt(item.quantity)+' sp');
+        if(stock&&item.fabric)meta.push(fmt(item.fabric)+' cây vải');
+        add({height:94,clock,name:person||code,info:meta.slice(person?0:1).join('  ·  '),
+          value:fmt(item.amount)+' ₫',status:sale?(item.paid?'Đã thanh toán':'Chưa thanh toán'):'',
+          unpaid:sale&&!item.paid,shade:index%2===0});
+      });
+    }
+    return pages;
+  }
+  function detailCanvas(lines,day,stamp,page,count){
+    const canvas=document.createElement('canvas');
+    canvas.width=1080;canvas.height=224+lines.reduce((n,l)=>n+l.height,0);
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw Error('Thiết bị không hỗ trợ tạo ảnh.');
+    function rect(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+    function write(s,x,y,w,size,color='#163746',bold=false,right=false){
+      ctx.font=(bold?'700 ':'400 ')+size+'px Arial, sans-serif';
+      ctx.fillStyle=color;ctx.textAlign=right?'right':'left';ctx.textBaseline='middle';
+      let str=String(s);
+      if(ctx.measureText(str).width>w){
+        while(str.length&&ctx.measureText(str+'…').width>w)str=str.slice(0,-1);
+        str+='…';
+      }
+      ctx.fillText(str,x,y,w);
+    }
+    rect('white',0,0,1080,canvas.height);
+    rect('#10353f',0,0,1080,144);rect('#43d2b5',0,0,12,144);
+    write('KHO & BÁN HÀNG   /   CHI TIẾT',44,40,750,23,'#84e6cf',true);
+    write('Chốt sổ cuối ngày',44,95,640,46,'white',true);
+    write(day.split('-').reverse().join('/'),1036,94,365,38,'white',true,true);
+    write('Trang '+page+' / '+count,1036,40,280,23,'#a0e5d6',false,true);
+    let y=144;
+    for(const l of lines){
+      if(l.title){
+        rect('#dff4ee',0,y,1080,l.height);
+        write(l.title,44,y+33,990,26,'#006455',true);
+      }else if(l.label){
+        const highlight=l.label==='Doanh số theo đơn'||l.label==='Doanh thu sau thuế';
+        write(l.label,44,y+32,590,29);
+        write(l.value,1036,y+32,390,32,highlight?'#006e5c':'#153442',true,true);
+      }else{
+        if(l.shade)rect('#f3f7f9',0,y,1080,l.height);
+        write(l.clock,44,y+47,94,25,'#506977');
+        write(l.name,154,y+(l.info?31:47),530,28,'#153442',true);
+        if(l.info)write(l.info,154,y+66,535,23,'#486472');
+        write(l.value,1036,y+(l.status?31:47),340,28,'#153442',true,true);
+        if(l.status)write(l.status,1036,y+66,340,23,l.unpaid?'#a34709':'#007160',true,true);
+      }
+      y+=l.height;rect('#dfe9eb',44,y-1,992,1);
+    }
+    write('Công nợ và trạng thái thanh toán tính đến '+stamp.toLocaleString('vi-VN'),44,y+40,995,23,'#526875');
+    return canvas;
+  }
+  function previewReport(rows,day,data){
+    const stamp=new Date(),dialog=document.createElement('dialog');
     dialog.id='close-preview';
     dialog.setAttribute('aria-labelledby','preview-day-title');
-    dialog.innerHTML='<header><strong id="preview-day-title">Ảnh chốt sổ cuối ngày</strong><button type="button">Đóng</button></header><footer><button type="button" aria-live="polite">Sao chép ảnh</button><button type="button">Tải PNG</button></footer>';
-    dialog.querySelector('footer').before(canvas);
-    canvas.setAttribute('role','img');
-    canvas.setAttribute('aria-label',day.split('-').reverse().join('/')+' · '+rows.map(([k,n,u])=>k+' '+n.toLocaleString('vi-VN')+' '+u).join(' · '));
-    const [close,copy,save]=dialog.querySelectorAll('button');
+    dialog.innerHTML=`<header><strong id="preview-day-title">Ảnh chốt sổ cuối ngày</strong><button type="button">Đóng</button></header>
+      <div class="report-tools"><select aria-label="Nội dung ảnh"><option value="full">Chi tiết</option><option value="summary">Tổng hợp</option></select>
+      <label><input type="checkbox"> Hiện tên</label>
+      <div class="report-pages"><button aria-label="Trang trước">‹</button><span></span><button aria-label="Trang sau">›</button></div></div>
+      <div class="report-sheet"></div>
+      <footer><button type="button" aria-live="polite">Sao chép ảnh</button><button type="button">Tải PNG</button></footer>`;
+    const [close,prev,next,copy,save]=dialog.querySelectorAll('button');
+    const mode=dialog.querySelector('select'),names=dialog.querySelector('input'),sheet=dialog.querySelector('.report-sheet');
+    let pages,index,canvas,file;
+    function draw(){
+      const full=mode.value==='full',multiple=full&&pages.length>1;
+      const current=full?pages[index]:[];
+      canvas=full?detailCanvas(current,day,stamp,index+1,pages.length):dailyReportCanvas(rows,day,stamp);
+      file='chot-so-'+day+(multiple?'-'+(index+1)+'-'+pages.length:'')+'.png';
+      canvas.setAttribute('role','img');
+      const alt=full?current.map(l=>[l.title,l.label,l.clock,l.name,l.info,l.value,l.status].filter(Boolean).join(' ')):rows.map(r=>r.join(' '));
+      canvas.setAttribute('aria-label',day.split('-').reverse().join('/')+' · '+alt.join(' · '));
+      sheet.replaceChildren(canvas);sheet.scrollTop=0;
+      names.parentElement.hidden=!full;
+      names.parentElement.style.display=full?'':'none';
+      prev.parentElement.hidden=!multiple;
+      prev.nextElementSibling.textContent=(index+1)+' / '+pages.length;
+      prev.disabled=index===0;next.disabled=index>=pages.length-1;
+      save.textContent=multiple?'Tải trang '+(index+1):'Tải PNG';
+    }
+    function rebuild(){pages=reportPages(rows,data,names.checked);index=0;draw()}
+    mode.onchange=names.onchange=rebuild;
+    prev.onclick=()=>{index--;draw()};next.onclick=()=>{index++;draw()};
     close.onclick=()=>dialog.close();
     copy.onclick=()=>copyPng(()=>canvas,copy,file);
-    save.onclick=()=>canvas.toBlob(blob=>{
-      if(blob)downloadPng(blob,file);
-      else save.textContent='Lỗi tạo ảnh, thử lại';
-    },'image/png');
+    save.onclick=()=>{
+      const filename=file;
+      canvas.toBlob(blob=>{
+        if(blob)downloadPng(blob,filename);
+        else save.textContent='Lỗi tạo ảnh, thử lại';
+      },'image/png');
+    };
     dialog.onclose=()=>dialog.remove();
-    document.body.append(dialog);
-    dialog.showModal();
+    rebuild();document.body.append(dialog);dialog.showModal();
   }
   photo.onclick=()=>{
-    const rows=refreshClose();
-    if(!rows)return;
-    try{previewReport(rows,date.value);}catch(err){showToast(err.message,'error');}
+    try{
+      const data={},rows=refreshClose(data);
+      if(rows)previewReport(rows,date.value,data);
+    }catch(err){showToast(err.message,'error')}
   };
   function closeBreakdown(label,value,entries,expanded){
     const box=document.createElement('details');
@@ -14330,7 +14462,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     return box;
   }
   let lastReport='';
-  function refreshClose(){
+  function refreshClose(photoData){
     const list=closing.querySelector('ul');
     const now=new Date();
     date.max=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
@@ -14340,7 +14472,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
       lastReport='';list.textContent='Đang chờ dữ liệu bán hàng, khách hàng và tiền công…';return;
     }
     const details=new Map();
-    const rows=dailySummary(date.value,window.historyData,window.customers,window.payData.history,details);
+    const rows=dailySummary(date.value,window.historyData,window.customers,window.payData.history,details,photoData);
     const signature=JSON.stringify([date.value,rows,[...new Set(details.values())].map(items=>items.map(h=>h.orderId?h:[h.time,h.empName,h.amount]))]);
     photo.disabled=download.disabled=false;
     if(signature===lastReport)return rows;
@@ -14367,7 +14499,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
     if(!date.value){refreshClose();date.value=date.max;}
     refreshClose();
   };
-  date.onchange=refreshClose;
+  date.onchange=()=>refreshClose();
   download.onclick=()=>{
     const rows=refreshClose();
     if(!rows)return;
