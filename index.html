@@ -3104,7 +3104,7 @@ function restoreFile(inp){
                         <strong id="cr-hoadon-fabric-value">Đang tải…</strong>
                     </div>
                     <div id="cr-hoadon-diff-card" class="cr-hoadon-stock-card cr-hoadon-diff-card">
-                        <div><p class="cr-hoadon-stock-label">Tổng - Hoa Đôn</p><p class="cr-hoadon-stock-note">Đồ + vải − hàng Hoa Đôn (không trừ vải) + gối đầu + 5 số dư</p></div>
+                        <div><p class="cr-hoadon-stock-label">Tổng - Hoa Đôn</p><p class="cr-hoadon-stock-note">Đồ + vải − hàng Hoa Đôn (không trừ vải) + gối đầu + 6 số dư</p></div>
                         <strong id="cr-hoadon-diff-value" aria-live="polite" aria-atomic="true">Đang tính…</strong>
                     </div>
                 </div>
@@ -3446,7 +3446,7 @@ function restoreFile(inp){
     </div>
 
     <style>
-        .balance-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding:1px;background:var(--line,#dbe4e9);border-radius:12px;overflow:hidden}
+        .balance-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:1px;background:var(--line,#dbe4e9);border-radius:12px;overflow:hidden}
         .balance-grid article{background:var(--surface,#fff);padding:10px 12px;min-width:0;container-type:inline-size}
         .balance-grid h3,.balance-controls{font-size:12px;color:var(--muted,#526575)}
         .balance-grid strong{display:block;margin-top:2px;color:var(--ink,#183343);font-size:clamp(12px,10cqi,18px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -3459,7 +3459,7 @@ function restoreFile(inp){
         #balance-connect{background:#006e62;color:white}
         .balance-controls button:disabled{opacity:.6}
         @media(max-width:900px){.balance-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-        @media(max-width:600px){.balance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.balance-grid article:last-child{grid-column:1/-1}.balance-controls button{min-height:42px}}
+        @media(max-width:600px){.balance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.balance-controls button{min-height:42px}}
     </style>
     <script>
         // Keep the private fixture outside hosted and packaged assets.
@@ -3759,7 +3759,7 @@ function restoreFile(inp){
             document.body.append(login);login.showModal();
         }
 
-        // Read only the five balance cells. Keep Google credentials and values in this page only.
+        // Read only the six balance cells. Keep Google credentials and values in this page only.
         let productsReceived = false, customersReceived = false;
         let sheetSum = null, sheetMessage = filePreview || window.Capacitor?.isNativePlatform?.() ? 'Thiếu số dư Sheets' : 'Đang tính…';
         let mainStock, mainDebt;
@@ -3783,7 +3783,7 @@ function restoreFile(inp){
             renderCombinedTotal();
         }
         function setupSheetBalances() {
-            const fields = [['Hoa','HOA'],['Mẹ','MẸ'],['Ninh','TIỀN NINH'],['MC','MINH CHÂU'],['MV','MINH VY']];
+            const fields = [['VẢI HOA','VẢI HOA'],['Hoa','HOA'],['Mẹ','MẸ'],['Ninh','TIỀN NINH'],['MC','MINH CHÂU'],['MV','MINH VY']];
             const sheetId = '1XWOqfJAeuJPhr8QaH1rKFjE-Y54995fx-r-8l0B-Xvg';
             const url = new URL('https://sheets.googleapis.com/v4/spreadsheets/'+sheetId+'/values:batchGet');
             url.searchParams.set('valueRenderOption','UNFORMATTED_VALUE');
@@ -3791,7 +3791,7 @@ function restoreFile(inp){
             const values = fields.map(([name,sheet])=>{
                 url.searchParams.append('ranges', "'"+sheet+"'!F5");
                 const card=document.createElement('article'), label=document.createElement('h3'), amount=document.createElement('strong');
-                label.textContent='Tiền '+name;
+                label.textContent=name==='VẢI HOA'?name:'Tiền '+name;
                 card.title=sheet+' · F5';
                 amount.textContent='—';
                 card.append(label,amount);
@@ -3838,6 +3838,7 @@ function restoreFile(inp){
                 const target=new URL(privateReader);
                 target.searchParams.set('site',location.origin);
                 target.searchParams.set('nonce',nonce);
+                target.searchParams.set('includeVaiHoa','1');
                 frame.src=target.href;
                 const timer=setTimeout(()=>finish(null),attempt===1?10000:15000);
                 const stop=stopReader=()=>{
@@ -3849,7 +3850,11 @@ function restoreFile(inp){
                 function finish(amounts){
                     if(stopReader!==stop)return;
                     stop();
-                    if(amounts)display(amounts);
+                    if(amounts?.length===fields.length-1){
+                        // The previous reader sends only HOA, MẸ, TIỀN NINH, MINH CHÂU and MINH VY.
+                        display([null,...amounts]);
+                        enableLogin('Đăng nhập Google Sheets để đọc thêm VẢI HOA và tính tổng.');
+                    }else if(amounts)display(amounts);
                     else if(attempt===1){
                         status.textContent='Chưa nhận được số dư. Đang thử lại…';
                         automaticRead(2);
@@ -3859,7 +3864,7 @@ function restoreFile(inp){
                     if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(event.origin))return;
                     const msg=event.data;
                     if(msg?.type!=='kho-f5'||msg.nonce!==nonce)return;
-                    finish(Array.isArray(msg.amounts)&&msg.amounts.length===fields.length ? msg.amounts : null);
+                    finish(Array.isArray(msg.amounts)&&[fields.length-1,fields.length].includes(msg.amounts.length) ? msg.amounts : null);
                 }
                 window.addEventListener('message',receive);
                 document.body.append(frame);
@@ -14854,7 +14859,7 @@ html.dark #close-day .close-sale small[data-paid="false"]{color:#fdba74}
 @media(min-width:601px) and (max-width:900px){
 .balance-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
 .balance-grid article{grid-column:span 2}
-.balance-grid article:nth-child(n+4){grid-column:span 3}
+
 }
 @media(max-width:380px){
 .balance-grid{grid-template-columns:1fr}

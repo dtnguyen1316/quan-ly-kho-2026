@@ -19,15 +19,16 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     const fetch=async(url,options)=>{
       reads++;
       assert.equal(options.headers.Authorization,'Bearer sample');
-      assert.equal(url.searchParams.getAll('ranges').length,5);
+      assert.equal(url.searchParams.getAll('ranges').length,6);
+      assert.equal(url.searchParams.getAll('ranges')[0],"'VẢI HOA'!F5");
       if(expired)return {status:401,ok:false};
-      return {ok:true,json:async()=>({valueRanges:[1,2,3,4,5].map(v=>({values:[[v]]}))})};
+      return {ok:true,json:async()=>({valueRanges:[100,1,2,3,4,5].map(v=>({values:[[v]]}))})};
     };
     new Function('window','location','document','crypto','setTimeout','clearTimeout','authSdk','initializeApp','firebaseConfig','fetch',src+';setupSheetBalances()')(
       win,{origin},doc,require('node:crypto').webcrypto,fn=>timeout=fn,()=>{timeout=null},sdk,()=>({}),{},fetch);
     const read=()=>grid.children.map(c=>c.children[1].textContent);
     function send(i,host='https://test-script.googleusercontent.com'){
-      events.message({origin:host,data:{type:'kho-f5',nonce:frames[i].searchParams.get('nonce'),amounts:[1,2,-5,0,null]}});
+      events.message({origin:host,data:{type:'kho-f5',nonce:frames[i].searchParams.get('nonce'),amounts:i===4?[100,1,2,-5,0,3]:[1,2,-5,0,null]}});
     }
     assert.equal(frames.length,1);
     assert.equal(frames[0].searchParams.get('site'),origin);
@@ -35,9 +36,11 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     send(0,'https://example.org');
     assert(read().every(v=>v==='—'));
     send(0);
-    assert(read()[2].includes('-5'));
-    assert(read()[3].includes('0'));
-    assert.equal(read()[4],'—');
+    assert.equal(read()[0],'—');
+    assert.equal(ids['balance-connect'].hidden,false);
+    assert(read()[3].includes('-5'));
+    assert(read()[4].includes('0'));
+    assert.equal(read()[5],'—');
     assert(!events.message);
     events.pageshow({persisted:false});
     assert.equal(frames.length,1);
@@ -66,6 +69,7 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     assert.equal(logins,0);
     events.online();
     send(4);
+    assert(read()[0].includes('100'));
     assert.equal(connect.hidden,true);
     retry.onclick();
     timeout(); timeout();
@@ -73,13 +77,14 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     await retry.onclick();
     assert.equal(logins,1);
     assert.equal(reads,2);
-    assert(read()[4].includes('5'));
+    assert(read()[5].includes('5'));
+    assert(read()[0].includes('100'));
     expired=true;
     await retry.onclick();
     assert.equal(logins,1);
     assert(read().every(v=>v==='—'));
     send(frames.length-1);
-    assert(read()[2].includes('-5'));
+    assert(read()[3].includes('-5'));
     ids['balance-disconnect'].onclick();
     events.pagehide();
     events.pageshow({persisted:true});
@@ -87,3 +92,12 @@ for(const origin of ['https://qualykho2026.web.app','https://dtnguyen1316.github
     assert.equal(retry.hidden,false);
   });
 }
+
+test('Include all six signed balances once and wait for missing values',()=>{
+  const el={},win={__hoadon2026Inventory:{value:200}};
+  const set=new Function('window','document','formatVND',src+';productsReceived=customersReceived=true;window.updateCombinedTotal(1000,30);return setSheetSum;')(win,{getElementById:()=>el},n=>n);
+  set(100+1+2-5+0+3);
+  assert.equal(el.textContent,931);
+  set(null,'missing');
+  assert.equal(el.textContent,'missing');
+});
