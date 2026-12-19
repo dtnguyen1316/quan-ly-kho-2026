@@ -1234,7 +1234,7 @@ body:has(.wage-summary) main{max-width:1600px;width:100%;padding:12px 18px 24px}
 @media(max-width:600px){.wage-summary .card{grid-template-columns:minmax(0,1fr)}.wage-summary b,.wage-summary .wage-sub{grid-column:1;grid-row:auto}.wage-summary b{font-size:1rem;white-space:normal;overflow-wrap:anywhere}}
 .wage-controls{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 2px #0e151308}
 .wage-control-top,.wage-year-row,.wage-input-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.wage-control-top{justify-content:space-between;margin-bottom:8px}
+.wage-control-top{justify-content:flex-start;margin-bottom:8px}
 .wage-year-inline .yearbar{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0;background:transparent}
 .wage-controls #pbar-workers{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0}
 .wage-controls #pbar-workers>span:not(.vi-calendar){display:none}
@@ -1242,12 +1242,12 @@ body:has(.wage-summary) main{max-width:1600px;width:100%;padding:12px 18px 24px}
 #pbar-workers .vi-calendar{width:144px;flex:none}
 #pbar-workers .vi-calendar input.sel{width:100%;min-width:0;height:36px}
 #pbar-workers .vi-calendar>span{font-size:13px}
-#pbar-workers .date-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,296px);gap:8px}
+#pbar-workers .date-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:296px;max-width:100%;gap:8px}
 #pbar-workers .date-pair>label{display:grid;min-width:0;margin:0;gap:4px;color:var(--muted);font-size:12px}
 #pbar-workers .date-pair .vi-calendar{width:100%}
 @media(max-width:380px){#pbar-workers .date-pair .vi-calendar>span{padding:0 4px;font-size:12px}#pbar-workers .date-pair .vi-calendar>span::after{display:none}}
 .wage-controls .yearbar{margin:0}
-.wage-actions{display:flex;gap:6px;align-items:center}
+.wage-actions{margin-left:auto;display:flex;gap:6px;align-items:center}
 .wage-year-row{margin-bottom:8px}
 .wage-year-row .yearbar{padding:0;border:0;background:transparent}
 .wage-year-row label{margin-left:6px!important}
@@ -1871,7 +1871,7 @@ function renderPbar(c){
   if(smode==='month') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><select class="sel" onchange="setSMonth(this.value)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===smonth?'selected':''}>Tháng ${i+1}</option>`).join('')}</select><button class="ghost" onclick="shiftP(1)">›</button>`;
   if(smode==='day') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sday}" onchange="setSDay(this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
   if(c==='workers' && smode==='range'){
-    ctl=`<div class="date-pair"><label>Từ ngày<input aria-label="Từ ngày" type="date" class="sel" value="${sfrom}" onchange="setRange('from',this.value)"></label><label>Đến ngày<input aria-label="Đến ngày" type="date" class="sel" value="${sto}" onchange="setRange('to',this.value)"></label></div><button class="ghost" aria-label="Khoảng trước" onclick="shiftP(-1)">‹</button><button class="ghost" aria-label="Khoảng sau" onclick="shiftP(1)">›</button>`;
+    ctl=`<div class="date-pair"><label><input title="Từ ngày" aria-label="Từ ngày" type="date" class="sel" value="${sfrom}" onchange="setRange('from',this.value)"></label><label><input title="Đến ngày" aria-label="Đến ngày" type="date" class="sel" value="${sto}" onchange="setRange('to',this.value)"></label></div>`;
   }
   else if(smode==='range') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sfrom}" onchange="setRange('from',this.value)"><span>→</span><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sto}" onchange="setRange('to',this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
   el.innerHTML = `<span style="font-size:.85rem;color:var(--muted)">${c==='sales'?'Lọc doanh thu':'Xem theo'}:</span>${modes.map(([m,t])=>`<button class="${m===activeMode?'':'ghost'}" onclick="setMode('${m}')">${t}</button>`).join('')}${ctl}<span style="font-size:.85rem;color:var(--muted)">${perLabel(c)}</span>${c==='sales'?`<button class="ghost" onclick="exportCsv('sales')">⬇ Xuất CSV</button>`:''}`;
