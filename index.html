@@ -1237,7 +1237,15 @@ body:has(.wage-summary) main{max-width:1600px;width:100%;padding:12px 18px 24px}
 .wage-control-top{justify-content:space-between;margin-bottom:8px}
 .wage-year-inline .yearbar{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0;background:transparent}
 .wage-controls #pbar-workers{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0}
-.wage-controls #pbar-workers>span{display:none}
+.wage-controls #pbar-workers>span:not(.vi-calendar){display:none}
+.wage-controls #pbar-workers{max-width:100%;min-width:0}
+#pbar-workers .vi-calendar{width:144px;flex:none}
+#pbar-workers .vi-calendar input.sel{width:100%;min-width:0;height:36px}
+#pbar-workers .vi-calendar>span{font-size:13px}
+#pbar-workers .date-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,296px);gap:8px}
+#pbar-workers .date-pair>label{display:grid;min-width:0;margin:0;gap:4px;color:var(--muted);font-size:12px}
+#pbar-workers .date-pair .vi-calendar{width:100%}
+@media(max-width:380px){#pbar-workers .date-pair .vi-calendar>span{padding:0 4px;font-size:12px}#pbar-workers .date-pair .vi-calendar>span::after{display:none}}
 .wage-controls .yearbar{margin:0}
 .wage-actions{display:flex;gap:6px;align-items:center}
 .wage-year-row{margin-bottom:8px}
@@ -1556,10 +1564,22 @@ function defDate(c){
   if(m==='month') return (year===now.getFullYear() && smonth===now.getMonth()+1) ? toInputDate(Date.now()) : `${year}-${pad(smonth)}-01`;
   return year===now.getFullYear() ? toInputDate(Date.now()) : `${year}-01-01`;
 }
+let sevenDayPreset=false;
 function setMode(m){
+  sevenDayPreset=m==='week';
+  if(sevenDayPreset){
+    const end=new Date();
+    sto=toInputDate(end.getTime());
+    end.setDate(end.getDate()-6);
+    sfrom=toInputDate(end.getTime());
+    smode='range';
+    year=Number(sto.slice(0,4));
+    render();
+    return;
+  }
   if(m==='yesterday'){smode='day';setSDay(parent.yesterdayVN());return}
   smode = m; if(sday.slice(0,4)!==String(year)) sday = year+sday.slice(4); render(); }
-function setRange(k,v){ if(!v) return; if(k==='from') sfrom = v; else sto = v; render(); }
+function setRange(k,v){ if(!v){render();return;} sevenDayPreset=false; if(k==='from') sfrom = v; else sto = v; render(); }
 function setSMonth(v){ smonth = +v; render(); }
 function setSDay(v){ if(!v) return; sday = v; year = +v.slice(0,4); smonth = +v.slice(5,7); render(); }
 function shiftP(d){
@@ -1845,11 +1865,15 @@ function renderPbar(c){
   c = c || 'sales';
   const el = document.getElementById('pbar-'+c); if(!el) return;
   const modes = [['year','Năm'],['month','Tháng'],['day','Ngày'],['yesterday','Hôm qua'],['range','Khoảng ngày']];
-  const activeMode=smode==='day'&&sday===parent.yesterdayVN()?'yesterday':smode;
+  if(c==='workers') modes.splice(4,0,['week','7 ngày']);
+  const activeMode=c==='workers'&&sevenDayPreset?'week':smode==='day'&&sday===parent.yesterdayVN()?'yesterday':smode;
   let ctl = '';
   if(smode==='month') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><select class="sel" onchange="setSMonth(this.value)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===smonth?'selected':''}>Tháng ${i+1}</option>`).join('')}</select><button class="ghost" onclick="shiftP(1)">›</button>`;
   if(smode==='day') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sday}" onchange="setSDay(this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
-  if(smode==='range') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sfrom}" onchange="setRange('from',this.value)"><span>→</span><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sto}" onchange="setRange('to',this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
+  if(c==='workers' && smode==='range'){
+    ctl=`<div class="date-pair"><label>Từ ngày<input aria-label="Từ ngày" type="date" class="sel" value="${sfrom}" onchange="setRange('from',this.value)"></label><label>Đến ngày<input aria-label="Đến ngày" type="date" class="sel" value="${sto}" onchange="setRange('to',this.value)"></label></div><button class="ghost" aria-label="Khoảng trước" onclick="shiftP(-1)">‹</button><button class="ghost" aria-label="Khoảng sau" onclick="shiftP(1)">›</button>`;
+  }
+  else if(smode==='range') ctl = `<button class="ghost" onclick="shiftP(-1)">‹</button><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sfrom}" onchange="setRange('from',this.value)"><span>→</span><input type="date" class="sel" style="flex:0 0 auto;min-width:0;font-weight:700" value="${sto}" onchange="setRange('to',this.value)"><button class="ghost" onclick="shiftP(1)">›</button>`;
   el.innerHTML = `<span style="font-size:.85rem;color:var(--muted)">${c==='sales'?'Lọc doanh thu':'Xem theo'}:</span>${modes.map(([m,t])=>`<button class="${m===activeMode?'':'ghost'}" onclick="setMode('${m}')">${t}</button>`).join('')}${ctl}<span style="font-size:.85rem;color:var(--muted)">${perLabel(c)}</span>${c==='sales'?`<button class="ghost" onclick="exportCsv('sales')">⬇ Xuất CSV</button>`:''}`;
 }
 function renderSalesDetail(list, grand){
