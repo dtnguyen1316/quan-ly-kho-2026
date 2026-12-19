@@ -1012,6 +1012,16 @@ button:active{transform:scale(.97)}
 .pay .amt{font-weight:800;font-size:1.25rem;color:var(--pri);flex:1;min-width:150px}
 .pay .dt{flex:1;min-width:150px;font-size:1.1rem;font-weight:700}
 .pay .dt span{display:block;font-size:.82rem;font-weight:500;color:var(--muted);margin-top:1px}
+.pay:has(.calc-toggle) .btns{flex-wrap:wrap;max-width:100%}
+.pay .calc-toggle{color:var(--pri);border:1px solid var(--line);background:var(--card);border-radius:8px}
+.pay .calc-toggle[aria-expanded=true]{border-color:currentColor}
+.pay .calc-lines{flex:1 0 100%;min-width:0;padding:4px 12px;border:1px solid var(--line);border-radius:12px;font-variant-numeric:tabular-nums}
+.calc-lines>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:8px 0}
+.calc-lines>div+div{border-top:1px solid var(--line)}
+.calc-lines>div.calc-sum{border-top:2px solid var(--pri)}
+.calc-lines span{min-width:0;overflow-wrap:anywhere}
+.calc-lines small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.calc-lines strong{margin-left:auto;white-space:nowrap}
 .pay .btns{display:flex;gap:6px;flex-shrink:0}
 .pay button{padding:7px 10px;font-size:.8rem}
 .hd{font-weight:700;font-size:1.02rem}.hd span{display:block;font-size:.8rem;font-weight:500;color:var(--muted)}
@@ -1710,6 +1720,42 @@ function wageSelectionBar(id,pays){
     <button type="button" class="ghost" data-wage-clear onclick="updateWageSelection(this)" ${selected.size?'':'disabled'}>Bỏ chọn</button>
   </div>`;
 }
+function toggleWageBreakdown(btn){
+  const row = btn.closest('.pay');
+  const old = row.querySelector('.calc-lines');
+  if(old){
+    old.remove();
+    btn.textContent='Xem cách tính';
+    btn.setAttribute('aria-expanded','false');
+    return;
+  }
+  const p=data.workers[btn.dataset.worker]?.payments?.[btn.dataset.payment];
+  if(!p)return;
+  const lines=Object.values(p.calculation?.lines||{}).filter(Boolean);
+  const box=document.createElement('div');
+  box.className='calc-lines';
+  let total=0, complete=lines.length>0;
+  for(const l of lines){
+    const valid=n=>n!=null && n!=='' && Number.isFinite(Number(n));
+    const number=n=>Number(n).toLocaleString('vi-VN');
+    const layers=Number(l.layers)||0;
+    const formula=valid(l.quantity)&&valid(l.unitPrice)
+      ? number(l.quantity)+(layers>0?' × '+number(layers)+' lớp':'')+' × '+vnd(l.unitPrice)
+      : 'Thiếu số lượng hoặc đơn giá';
+    if(valid(l.amount)) total+=Number(l.amount); else complete=false;
+    box.insertAdjacentHTML('beforeend','<div><span>'+esc(l.name||'Khoản công')+
+      (l.group?' · '+esc(l.group):'')+'<small>'+formula+'</small></span><strong>'+
+      (valid(l.amount)?vnd(l.amount):'—')+'</strong></div>');
+  }
+  if(!complete)box.insertAdjacentHTML('beforeend','<div>Khoản này chưa lưu đủ chi tiết cách tính</div>');
+  if(complete && total!==Number(p.amount)){
+    box.insertAdjacentHTML('beforeend','<div>Tổng các dòng<strong>'+vnd(total)+'</strong></div><div>Chênh lệch so với các dòng<strong>'+vnd(Number(p.amount)-total)+'</strong></div>');
+  }
+  box.insertAdjacentHTML('beforeend','<div class="calc-sum">Tiền công đã ghi<strong>'+vnd(p.amount)+'</strong></div>');
+  row.append(box);
+  btn.textContent='Thu gọn';
+  btn.setAttribute('aria-expanded','true');
+}
 function payRow(c, id, pid, p){
   if(editing && editing.c===c && editing.eid===id && editing.pid===pid) return `
     <div class="pay edit"><div class="ed">
@@ -1723,6 +1769,7 @@ function payRow(c, id, pid, p){
       <div class="amt">${c==='workers'?`<label class="wage-pick"><input type="checkbox" data-wage-pid="${esc(pid)}" onchange="updateWageSelection(this)" ${wageSelections.get(id)?.has(pid)?'checked':''}>${vnd(p.amount)}</label>`:vnd(p.amount)}</div><div class="dt">${fmtDate(p.createdAt)}${c==='sales'?`<span>${fmtN(p.qty)} sản phẩm${p.note?' · '+esc(p.note):''}</span>`:(p.note?`<span>${esc(p.note)}</span>`:'')}</div>
       <div class="btns">
         ${NOPAID(c)?'':`<button class="ok" onclick="markPaid('${c}','${id}','${pid}')">Đã thanh toán</button>`}
+        ${c==='workers' && (p.calculation?.lines || p.source==='wage-calculator') ? `<button type="button" class="ghost calc-toggle" data-worker="${esc(id)}" data-payment="${esc(pid)}" aria-expanded="false" onclick="toggleWageBreakdown(this)">Xem cách tính</button>` : ''}
         ${p.receiptId?'<small>Sửa hoặc hủy công trong Lịch sử nhập kho</small>':`<button class="ghost" onclick="startEdit('${c}','${id}','${pid}')"><i class="fa-solid fa-pen"></i> Sửa</button>
         <button class="bad" onclick="delPay('${c}','${id}','${pid}')">Xóa</button>`}
       </div>
