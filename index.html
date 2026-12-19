@@ -1342,7 +1342,8 @@ const store = {
 };
 
 /* --- Tiện ích --- */
-const vnd = n => new Intl.NumberFormat('vi-VN').format(n||0) + ' ₫';
+const payNumber = new Intl.NumberFormat('vi-VN').format;
+const vnd = n => payNumber(n||0) + ' ₫';
 const fmtDate = t => new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'});
 const fmtHM = t => new Date(t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1434,7 +1435,7 @@ function reseedWorkers(){ if(confirm('Thêm lại các nhân viên ban đầu c�
 CFG.sales = {title:'Bán Hàng',tab:'bh',icon:'🛒',ph:'Tên người mua mới',add:'+ Thêm Người Mua',tot:'Tổng doanh số',none:'Chưa có người mua nào. Hãy thêm người mua đầu tiên!',del:'Xóa người mua',cnt:'Số người mua',noun:'người mua'};
 ['employees','orders','guests','sales'].forEach(k => delete CFG[k]); /* trang này chỉ dùng Tiền Công Thợ */
 const NOPAID = c => c==='workers' || c==='sales';
-const fmtN = n => new Intl.NumberFormat('vi-VN').format(n||0);
+const fmtN = n => payNumber(n||0);
 const SALES_SEED = [
  ['Cô Thảo',918991000,25000],['Chú Lợi',4236628000,95000],['Mẹ Oanh',2007304000,30000],['Hằng',574496728,1700],
  ['Trung Tuyền',663320000,14000],['Chị Phụng',786610000,18500],['Bác Mộng',227720000,4600],['Chú Nhũi',855504000,2600],
@@ -1699,7 +1700,7 @@ function log(type, coll, name, amount, time, pid){
   store.set('history/'+k, {type, coll, empName: name, amount, pid: pid||null, time: time||Date.now()});
   return k;
 }
-function fmtInput(el){ const n = parseMoney(el.value); el.value = n ? new Intl.NumberFormat('vi-VN').format(n) : ''; }
+function fmtInput(el){ const n = parseMoney(el.value); el.value = n ? payNumber(n) : ''; }
 
 /* --- Hiển thị --- */
 const LABEL = {add:['Thêm khoản','t-add'], paid:['Đã thanh toán','t-paid'], deleted:['Đã xóa','t-del'], edit:['Sửa khoản','t-edit']};
@@ -1779,7 +1780,7 @@ function toggleWageBreakdown(btn){
 function payRow(c, id, pid, p){
   if(editing && editing.c===c && editing.eid===id && editing.pid===pid) return `
     <div class="pay edit"><div class="ed">
-      <input id="ed-amt" inputmode="numeric" value="${new Intl.NumberFormat('vi-VN').format(p.amount)}" oninput="fmtInput(this)" onkeydown="if(event.key==='Enter')saveEdit()">
+      <input id="ed-amt" inputmode="numeric" value="${payNumber(p.amount)}" oninput="fmtInput(this)" onkeydown="if(event.key==='Enter')saveEdit()">
       ${NOPAID(c)?`<input id="ed-note" placeholder="Ghi chú" value="${esc(p.note||'')}" onkeydown="if(event.key==='Enter')saveEdit()">`:''}
       ${c==='sales'?`<input id="ed-qty" inputmode="numeric" placeholder="Số lượng" value="${p.qty?fmtN(p.qty):''}" oninput="fmtInput(this)" onkeydown="if(event.key==='Enter')saveEdit()">`:''}
       ${dpHtml("ed-dt", toInputDate(p.createdAt), "Ngày nhập")}
@@ -2544,8 +2545,9 @@ const store = {
 };
 
 /* --- Tiện ích --- */
-const vnd = n => new Intl.NumberFormat('vi-VN').format(n||0) + ' ₫';
-const fmtN = n => new Intl.NumberFormat('vi-VN').format(n||0);
+const payNumber = new Intl.NumberFormat('vi-VN').format;
+const vnd = n => payNumber(n||0) + ' ₫';
+const fmtN = n => payNumber(n||0);
 const fmtDate = t => new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'});
 const fmtHM = t => new Date(t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3975,7 +3977,7 @@ function restoreFile(inp){
         const hoadon2026Db = filePreview ? 'demo/' : dbSdk.getDatabase(hoadon2026App);
         const renderHoadon2026Inventory = state => {
             window.__hoadon2026Inventory = state;
-            const fmt = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value || 0);
+            const fmt = value => formatVND(value || 0);
             const amount = document.getElementById('cr-hoadon-stock-value'), note = document.getElementById('cr-hoadon-stock-note');
             const fabricAmount = document.getElementById('cr-hoadon-fabric-value'), fabricNote = document.getElementById('cr-hoadon-fabric-note');
             if (amount && note) {
@@ -6310,7 +6312,7 @@ xlPaintRow(row, columnCount, background, { size: 9, bold: true, color: { argb: f
 row.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 row.height = 23;
 }
-const formatCount = value => new Intl.NumberFormat('vi-VN').format(value);
+const formatCount = new Intl.NumberFormat('vi-VN').format;
 addSummaryRow(`${formatCount(products.length)} SẢN PHẨM   |   TỔNG TỒN ${formatCount(totalStock)}   |   ${categories.length} DANH MỤC`, 'FFEAF1F8', 'FF153E75');
 addSummaryRow(`${formatCount(warningCount)} CẢNH BÁO   |   ${formatCount(outOfStockCount)} HẾT HÀNG   |   Vàng = 5 tồn thấp nhất mỗi danh mục`, 'FFFFF3CD', 'FF92400E');
 if (categories.length > 1) {
@@ -8457,7 +8459,8 @@ html.dark .up-head{color:#94a3b8}
   const $ = id => document.getElementById(id);
   const num = v => Number(v) || 0;
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const money = v => new Intl.NumberFormat('vi-VN').format(Math.round(num(v))) + ' ₫';
+  const formatAmount = new Intl.NumberFormat('vi-VN').format;
+  const money = v => formatAmount(Math.round(num(v))) + ' ₫';
   const fold = s => String(s || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const p2 = n => String(n).padStart(2, '0');
   const PAGE = 20;
@@ -8703,7 +8706,7 @@ html.dark .up-head{color:#94a3b8}
   const $ = id => document.getElementById(id);
   const list = () => window.customers || [];
   const digits = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
-  const fmtN = n => new Intl.NumberFormat('vi-VN').format(n);
+  const fmtN = new Intl.NumberFormat('vi-VN').format;
   const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
   let curId = null;
 
@@ -10197,7 +10200,8 @@ html.dark .app-segmented>button:not(.on),html.dark .app-segmented>.app-segment-i
 (function () {
   const $ = id => document.getElementById(id);
   const num = v => Number(v) || 0;
-  const money = v => new Intl.NumberFormat('vi-VN').format(Math.round(num(v))) + ' ₫';
+  const formatAmount = new Intl.NumberFormat('vi-VN').format;
+  const money = v => formatAmount(Math.round(num(v))) + ' ₫';
   const fold = s => String(s || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const digits = s => { const neg = /^\s*-/.test(String(s)); const d = String(s).replace(/\D/g, ''); return d === '' ? NaN : (neg ? -1 : 1) * Number(d); };
   const custOf = id => (window.customers || []).find(c => String(c.id) === String(id));
@@ -11187,7 +11191,8 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
 (function () {
   const num = v => Number(v) || 0;
   const isToday = t => !!t && new Date(t).toDateString() === new Date().toDateString();
-  const fmt = v => new Intl.NumberFormat('vi-VN').format(Math.round(v));
+  const formatAmount = new Intl.NumberFormat('vi-VN').format;
+  const fmt = v => formatAmount(Math.round(v));
   function set(nav, text, title) {
     const btn = document.getElementById('nav-' + nav); if (!btn) return;
     let el = btn.querySelector('.nav-today');
@@ -13068,7 +13073,7 @@ html.dark .pos-line-total strong{color:#6ee7b7}
   const $=id=>document.getElementById(id), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
   const groups=()=>[{id:'cut',name:'CẮT ỦI'},{id:'xe',name:'TIỀN XE'},{id:'may',name:'THỢ MAY'},...Object.entries(window.payData?.meta?.groups||{}).filter(([,g])=>g&&g.name).map(([id,g])=>({id,name:g.name}))];
-  const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(n);
+  const money=new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format;
   const sumPayments=record=>Object.values(record?.payments||{}).reduce((total,p)=>total+(Number(p?.amount)||0),0);
   function ckTotal(id,worker){
     if(!window.payData || !Object.prototype.hasOwnProperty.call(window.payData,'employees'))return null;
@@ -13280,7 +13285,7 @@ html.dark .pos-line-total strong{color:#6ee7b7}
 (function(){
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');
-  const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(Number(n)||0);
+  const money=n=>formatVND(Number(n)||0);
   const labels={reversed:'Đã hoàn tác',add:'Thêm khoản',paid:'Đã thanh toán',deleted:'Đã xóa',edit:'Sửa khoản'};
   function workerImports(id){
     return (window.historyData||[]).filter(h=>h?.type==='IMPORT' && [h.workerId,h.secondWorkerId].some(w=>w!=null && String(w)===String(id)))
