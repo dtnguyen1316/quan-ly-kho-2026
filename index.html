@@ -598,7 +598,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                             <input type="text" aria-label="Tìm sản phẩm theo tên hoặc mã" id="product-search" oninput="onSearchOrFilterChange()" placeholder="Tên hoặc mã sản phẩm" class="w-full bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 pl-10 pr-3 py-2.5">
                         </div>
                         <div class="relative inline-block text-left" id="category-filter-dropdown-container">
-                            <button type="button" onclick="toggleCategoryFilterMenu()" id="category-filter-btn" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm px-3.5 py-2.5 rounded-lg font-medium flex items-center gap-2 whitespace-nowrap justify-between min-w-[170px] w-full"><span id="category-filter-label">Tất cả danh mục</span><i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i></button>
+                            <button type="button" onclick="toggleCategoryFilterMenu()" id="category-filter-btn" aria-controls="category-filter-menu" aria-expanded="false" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm px-3.5 py-2.5 rounded-lg font-medium flex items-center gap-2 whitespace-nowrap justify-between min-w-[170px] w-full"><span id="category-filter-label">Tất cả danh mục</span><i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i></button>
                             <div id="category-filter-menu" class="hidden absolute right-0 mt-2 w-72 max-w-[90vw] rounded-xl bg-white shadow-xl border border-slate-200 z-30 p-2 space-y-1 max-h-64 overflow-y-auto">
                                 <input id="category-filter-search" type="search" placeholder="Tìm danh mục, nhóm..." aria-label="Tìm danh mục hoặc nhóm" autocomplete="off" oninput="window.filterCategoryChoices()" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
                                 <label class="flex items-center gap-2 px-3 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer text-xs font-bold border-b text-blue-600 pb-2 mb-1"><input type="checkbox" id="cat-checkbox-all" onchange="toggleSelectAllCategoryFilter(this.checked)" class="w-4 h-4 rounded border-slate-300"><span>Tất cả danh mục</span></label>
@@ -802,7 +802,7 @@ html.dark .rf .rng input[type=date]{color-scheme:dark}
                                     <button type="button" onclick="openTaxConfig()" title="Cấu hình thuế" aria-label="Cấu hình thuế" class="text-slate-400 hover:text-blue-600 text-xs px-1"><i class="fa-solid fa-gear"></i></button>
                                 </div>
                                 <div class="flex items-center text-sm border-t border-slate-200 pt-1">
-                                    <label class="flex items-center gap-2 cursor-pointer text-slate-700 font-medium"><input type="checkbox" id="order-apply-tg" onchange="tgToggle()" class="w-4 h-4 accent-blue-600"> TG <span class="text-slate-500 font-normal">(−1.000 ₫/sp)</span></label>
+                                    <label class="flex items-center gap-2 cursor-pointer text-slate-700 font-medium"><input type="checkbox" id="order-apply-tg" onchange="tgToggle()" class="w-4 h-4 accent-blue-600"> TG <span class="text-slate-500 font-normal">(−1.000 ₫/sp · Nhung −4.000 ₫/sp)</span></label>
                                 </div>
                                 <div class="flex justify-start border-t border-slate-200 pt-1.5">
                                 <label for="order-shipping-fee" class="self-center mr-auto text-sm">Phí giao hàng</label>
@@ -5480,24 +5480,27 @@ function getVisibleCategoryChoices() {
             renderCart();
         }
 
-        /* ===== TG: giảm 1.000 ₫ mỗi sản phẩm trong giỏ, trừ các mã loại trừ ===== */
+        /* ===== TG: nhóm Nhung giảm 4.000 ₫/sp, các nhóm khác theo quy tắc cũ ===== */
         const TG_DISCOUNT = 1000;
         const TG_EXCLUDE = ['LỬNG LỚN','ĐÙI BẢN LỚN','ĐÙI DÂY LỚN','THÚ DCT','THÚ DTD','NHUNG LCT','NHUNG LTN','NHUNG DCT','NHUNG DTN','VẢI TỒN','VẢI TỒN TRAI','VẢI TỒN GÁI','GÁI TD BABYDOLL','GÁI ĐÙI TN BABYDOLL','TD Thú Babydoll','TD Thú 5 NÚT','TD Thú 5 NÚT LÁ SEN','THÚ DÀI TAY LỠ'];
         function tgNorm(s) { return String(s || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
         const TG_SET = TG_EXCLUDE.map(tgNorm);
         function tgMatch(s) { const n = tgNorm(s); return !!n && TG_SET.some(x => n === x || n.startsWith(x + ' ')); }
-        function tgExcluded(item) {
-            if (item.fabricStock === true) return true;
-            if (tgMatch(item.name)) return true;
-            let cat = item.category;
-            if (cat === undefined || item.fabricStock !== true) { const p = (window.products || []).find(x => String(x.id) === String(item.id)); if (p && p.fabricStock === true) return true; if (cat === undefined) cat = p ? p.category : ''; }
-            return tgMatch(cat);
+        function tgDiscount(item) {
+            const product = (window.products || []).find(p => String(p.id) === String(item.id));
+            if (item.fabricStock === true || product?.fabricStock === true) return 0;
+            const category = item.category || product?.category || '';
+            if (tgNorm(window.getCategoryGroupName(category)) === 'nhung') return 4000;
+            return tgMatch(item.name) || tgMatch(category) ? 0 : TG_DISCOUNT;
         }
         function tgOn() { const c = document.getElementById('order-apply-tg'); return !!(c && c.checked); }
         function tgApply(item) {
-            if (!tgOn() || item.tgDelta || tgExcluded(item)) return;
-            const cur = Number(item.price) || 0, d = Math.min(TG_DISCOUNT, Math.max(0, cur));
-            item.tgDelta = d; item.price = cur - d;
+            if (!tgOn() || item.tgDelta) return;
+            const discount = tgDiscount(item);
+            if (!discount) return;
+            const cur = Number(item.price) || 0;
+            item.tgDelta = Math.min(discount, Math.max(0, cur));
+            item.price = cur - item.tgDelta;
         }
         function tgToggle() {
             cart.forEach(i => {
@@ -6092,7 +6095,17 @@ function getVisibleCategoryChoices() {
             updateCategoryDropdowns(); renderProducts(); closeExcelModal(); showToast('Nhập Excel thành công.');
         }
 
-        function toggleCategoryFilterMenu() { document.getElementById('category-filter-menu').classList.toggle('hidden'); }
+        function toggleCategoryFilterMenu() {
+            const hidden = document.getElementById('category-filter-menu').classList.toggle('hidden');
+            document.getElementById('category-filter-btn').setAttribute('aria-expanded', String(!hidden));
+        }
+        document.addEventListener('click', event => {
+            const button = document.getElementById('category-filter-btn');
+            if (button?.getAttribute('aria-expanded') === 'true' &&
+                !event.composedPath().includes(document.getElementById('category-filter-dropdown-container'))) {
+                toggleCategoryFilterMenu();
+            }
+        }, true);
         function toggleSelectAllCategoryFilter(checked) {
             document.querySelectorAll('.cat-filter-checkbox').forEach(cb => cb.checked = checked);
   selectedCategoriesFilter = checked ? getVisibleCategoryChoices().slice() : [];
