@@ -3023,10 +3023,10 @@ function restoreFile(inp){
                 </div>
 
                 <section id="fabric-overview" aria-labelledby="fabric-overview-title">
-                    <h2 id="fabric-overview-title"><i aria-hidden="true" class="fa-solid fa-scroll"></i> Số lượng vải tồn</h2>
-                    <div><span>Nhung</span><strong id="fabric-count-nhung">—</strong></div>
-                    <div><span>Trai</span><strong id="fabric-count-trai">—</strong></div>
-                    <div><span>Gái</span><strong id="fabric-count-gai">—</strong></div>
+                    <h2 id="fabric-overview-title"><button type="button"><i aria-hidden="true" class="fa-solid fa-scroll"></i> Số lượng vải tồn</button></h2>
+                    <button type="button" data-kind="nhung"><span>Nhung</span><strong id="fabric-count-nhung">—</strong></button>
+                    <button type="button" data-kind="trai"><span>Trai</span><strong id="fabric-count-trai">—</strong></button>
+                    <button type="button" data-kind="gai"><span>Gái</span><strong id="fabric-count-gai">—</strong></button>
                 </section>
                 <button type="button" id="fvoverview" class="flex flex-wrap items-center justify-between gap-2 w-full rounded-xl px-4 py-3 font-bold" style="background:#d8f3eb;color:#005a50">
                     <span id="fvlabel">Tổng tiền vải</span><span><strong id="fvtotal">—</strong> ›</span>
@@ -4333,6 +4333,17 @@ function restoreFile(inp){
                 next[field] = applyOps(rows, plan[name], def, conflicts);
             }
             if (conflicts.length) throw new Error('Không đủ tồn: ' + conflicts.map(c => c.name).join(', '));
+            for (const op of plan.history || []) {
+                const f = op.v?.fabric;
+                if (op.t !== 'add' || op.v?.type !== 'IMPORT' || !f?.qty) continue;
+                const match = p => String(p.id) === String(f.id);
+                const before = asArr(current.products).find(match);
+                const after = asArr(next.products).find(match);
+                if (before && after) next.history = next.history.map(h =>
+                    h.type === 'IMPORT' && h.id === op.v.id
+                        ? {...h, fabric: {...f, oldStock: Number(before.stock)||0, newStock: Number(after.stock)||0}}
+                        : h);
+            }
             if (plan.tax) next.taxConfig = plan.tax;
             const touchesSales = plan.history?.some(op =>
                 (op.v || JSON.parse(prev.history?.get(op.k) || 'null'))?.type === 'EXPORT');
@@ -5414,8 +5425,8 @@ function getVisibleCategoryChoices() {
                 modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close-stock-history]')) modal.remove(); });
                 document.body.appendChild(modal);
             }
-            const entries = (window.historyData || []).filter(h => h && ['IMPORT','EXPORT','ADJUST'].includes(h.type) && !h.imported && !h.adjust && Array.isArray(h.items)).flatMap(h => h.items.filter(i => i && String(i.id) === String(id)).map(i => ({h,i}))).sort((a,b) => (Number(b.h.timestamp)||0)-(Number(a.h.timestamp)||0));
-            modal.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Lịch sử tồn kho" class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-4"><div class="flex justify-between items-center gap-3"><h2 class="font-bold text-lg">Lịch sử tồn kho · ${esc(p.name)}</h2><button type="button" data-close-stock-history aria-label="Đóng" class="text-xl px-2">×</button></div><p class="text-sm text-slate-600 mt-2">Tồn hiện tại: <b>${Number(p.stock)||0}</b> · Lịch sử dựa trên các phiếu còn lưu; phiếu đã sửa hoặc xóa có thể không còn chi tiết cũ.</p><div class="mt-3 divide-y divide-slate-200">${entries.length ? entries.map(({h,i}) => { const label = h.type === 'IMPORT' ? 'Nhập kho' : h.type === 'EXPORT' ? 'Bán hàng' : 'Điều chỉnh'; const qty = h.type === 'ADJUST' ? `${Number(i.oldStock)||0} → ${Number(i.newStock)||0}` : `${h.type === 'IMPORT' ? '+' : '−'}${Number(i.qty)||0}`; const date = h.timestamp ? new Date(Number(h.timestamp)).toLocaleString('vi-VN') : (h.date || 'Không rõ ngày'); return `<div class="py-3 flex justify-between gap-3 text-sm"><div><b>${label}</b> · ${esc(String(h.id||''))}<div class="text-slate-500">${esc(date)}${h.partner ? ' · '+esc(h.partner) : ''}${h.reason ? ' · '+esc(h.reason) : ''}</div></div><b class="whitespace-nowrap">${qty}</b></div>`; }).join('') : '<p class="py-5 text-slate-500">Chưa có phiếu liên quan được lưu.</p>'}</div></div>`;
+            const entries = window.fabricHistoryEntries?.(id) ?? (window.historyData || []).filter(h => h && ['IMPORT','EXPORT','ADJUST'].includes(h.type) && !h.imported && !h.adjust && Array.isArray(h.items)).flatMap(h => h.items.filter(i => i && String(i.id) === String(id)).map(i => ({h,i}))).sort((a,b) => (Number(b.h.timestamp)||0)-(Number(a.h.timestamp)||0));
+            modal.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Lịch sử tồn kho" class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-4"><div class="flex justify-between items-center gap-3"><h2 class="font-bold text-lg">Lịch sử tồn kho · ${esc(p.name)}</h2><button type="button" data-close-stock-history aria-label="Đóng" class="text-xl px-2">×</button></div><p class="text-sm text-slate-600 mt-2">Tồn hiện tại: <b>${Number(p.stock)||0}</b> · Lịch sử dựa trên các phiếu còn lưu; phiếu đã sửa hoặc xóa có thể không còn chi tiết cũ.</p><div class="mt-3 divide-y divide-slate-200">${entries.length ? entries.map(({h,i,use,amount}) => { const label = use ? 'Nhập kho · Dùng vải' : h.type === 'IMPORT' ? 'Nhập kho' : h.type === 'EXPORT' ? 'Bán hàng' : 'Điều chỉnh'; const qty = amount || (h.type === 'ADJUST' ? `${Number(i.oldStock)||0} → ${Number(i.newStock)||0}` : `${h.type === 'IMPORT' ? '+' : '−'}${Number(i.qty)||0}`); const date = h.timestamp ? new Date(Number(h.timestamp)).toLocaleString('vi-VN') : (h.date || 'Không rõ ngày'); return `<div class="py-3 flex justify-between gap-3 text-sm"><div><b>${label}</b> · ${esc(String(h.id||''))}<div class="text-slate-500">${esc(date)}${h.partner ? ' · '+esc(h.partner) : ''}${h.reason ? ' · '+esc(h.reason) : ''}</div></div><b class="whitespace-nowrap">${qty}</b></div>`; }).join('') : '<p class="py-5 text-slate-500">Chưa có phiếu liên quan được lưu.</p>'}</div></div>`;
             modal.querySelector('[data-close-stock-history]').focus();
         };
         document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('product-stock-history')?.remove(); });
@@ -11178,7 +11189,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     if(type)next.cutType=type;else delete next.cutType;
     const id=$('ie-fabric').value,qty=$('ie-fab').valueAsNumber;
     if(!id&&qty!==0)throw Error('Chọn loại vải hoặc đặt số lượng vải bằng 0.');
-    if(id)next.fabric=String(h.fabric?.id)===id?{...h.fabric,qty}:{id,name:prod(id).name,unit:'',qty};
+    if(id)next.fabric=String(h.fabric?.id)===id && Number(h.fabric.qty)===Number(qty)?{...h.fabric,qty}:{id,name:prod(id).name,unit:'',qty};
     else delete next.fabric;
     const {updates,items,total,totalQty}=receiptEditPlan(h,rows,window.products,next.fabric);
     const shares=editShares(true);
@@ -11273,7 +11284,7 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   sec.insertAdjacentHTML('beforeend', `<div id="vt-panel" class="vt-panel bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-base font-bold text-slate-800">Kiểm tồn vải</h3><button type="button" id="vt-history-toggle" class="${inp} font-semibold text-slate-700">Xem lịch sử</button></div>
     <p class="text-xs text-slate-500">Mỗi loại chỉ điền một ô: "Nhập thêm" để cộng vào tồn, hoặc "Thực đếm" để đặt lại tồn theo số đếm được.</p>
-    ${TYPES.map(t => `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end border-t border-slate-100 pt-3" data-id="${t.id}"><div><b class="block text-sm text-slate-800">${t.name}</b><span class="text-xs text-slate-500">Tồn: <strong data-left>…</strong></span></div><label class="text-xs text-slate-600">Nhập thêm<input data-add type="number" min="0" step="any" class="${inp} w-full"></label><label class="text-xs text-slate-600">Thực đếm<input data-count type="number" min="0" step="any" class="${inp} w-full"></label><span data-diff class="text-xs font-semibold text-slate-600 pb-2"></span></div>`).join('')}
+    ${TYPES.map(t => `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end border-t border-slate-100 pt-3" data-id="${t.id}"><div><b class="block text-sm text-slate-800">${t.name}</b><span class="text-xs text-slate-500">Tồn: <strong data-left>…</strong></span></div><label class="text-xs text-slate-600">Nhập thêm<input data-add type="number" min="0" step="any" class="${inp} w-full"></label><label class="text-xs text-slate-600">Thực đếm<input data-count type="number" min="0" step="any" class="${inp} w-full"></label><div class="flex flex-wrap items-center justify-end gap-2"><span data-diff class="text-xs font-semibold text-slate-600"></span><button type="button" data-history aria-label="Lịch sử ${t.name}" class="${inp} font-semibold text-emerald-700">Lịch sử</button></div></div>`).join('')}
     <input id="vt-note" placeholder="Ghi chú (không bắt buộc)" class="${inp} w-full">
     <button type="button" id="vt-save" class="w-full bg-emerald-700 text-white rounded-lg py-2.5 text-sm font-semibold">Lưu tồn vải</button>
     <section id="vt-history" class="hidden border-t border-slate-200 pt-4"><div id="vt-history-list" class="grid gap-2"></div></section></div>`);
@@ -11285,10 +11296,42 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
     main.classList.toggle('hidden', i === 1); $('vt-panel').classList.toggle('hidden', i !== 1);
     [0, 1].forEach(k => { $('vt-t' + k).className = 'app-segment-item' + (k === i ? ' on' : ''); });
   }
+  window.fabricHistoryEntries = function(id) {
+    const ids = new Map();
+    for (const t of TYPES) {
+      if (id != null && String(id) !== t.id) continue;
+      ids.set(t.id,t.name);
+      for (const old of typeProd(t)?.legacyIds || []) ids.set(String(old),t.name);
+    }
+    if (!ids.size) return null;
+    const entries = [];
+    for (const h of window.historyData || []) {
+      if (!h || h.deleted || h.imported || h.adjust || !['ADJUST','IMPORT','EXPORT'].includes(h.type)) continue;
+      function add(i,use) {
+        const name = ids.get(String(i?.id));
+        if (!name) return;
+        const delta = h.type === 'ADJUST' ? r2(num(i.newStock)-num(i.oldStock))
+          : (use || h.type === 'EXPORT' ? -1 : 1)*num(i.qty);
+        const change = (delta > 0 ? '+' : '') + delta;
+        const amount = i.oldStock != null && i.newStock != null
+          ? num(i.oldStock)+' → '+num(i.newStock)+' ('+change+')' : change;
+        entries.push({h,i,name,use,amount,delta});
+      }
+      if (h.type === 'IMPORT' && num(h.fabric?.qty)>0) add(h.fabric,true);
+      if (Array.isArray(h.items)) for (const i of h.items) add(i,false);
+    }
+    return entries.sort((a,b)=>num(b.h.timestamp)-num(a.h.timestamp));
+  };
   function renderFabricHistory(){
-    const panel=$('vt-history-list');if(!panel)return;
-    const logs=(window.historyData||[]).filter(h=>h&&h.type==='ADJUST'&&(h.source==='fabric-stock'||(h.items||[]).some(i=>isFab({name:i.name})||isFab(prod(i.id))))).sort((a,b)=>(Number(b.timestamp)||0)-(Number(a.timestamp)||0)).slice(0,100);
-    panel.innerHTML=logs.length?logs.map(h=>`<article class="vt-history-card"><div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-sm text-slate-800">${E(h.partner||'Điều chỉnh vải tồn')}</b><small class="block text-xs text-slate-500 mt-1">${E(h.date||new Date(Number(h.timestamp)||Date.now()).toLocaleString('vi-VN'))}</small></div><span class="text-xs font-semibold text-slate-500">${(h.items||[]).length} mục</span></div><div class="mt-2 grid gap-1">${(h.items||[]).map(i=>`<div class="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-1.5 text-xs"><span class="text-slate-700">${E(i.name||'VẢI TỒN')} · ${num(i.oldStock)} → ${num(i.newStock)}</span><b class="${num(i.newStock)-num(i.oldStock)>=0?'text-emerald-700':'text-rose-700'}">${num(i.newStock)-num(i.oldStock)>0?'+':''}${r2(num(i.newStock)-num(i.oldStock))}</b></div>`).join('')}</div></article>`).join(''):'<p class="py-4 text-center text-sm text-slate-500">Chưa có lịch sử vải tồn.</p>';
+    if ($('vt-history').classList.contains('hidden')) return;
+    const logs = window.fabricHistoryEntries().slice(0,100);
+    $('vt-history-list').innerHTML = logs.map(({h,name,use,amount,delta}) => {
+      const label = use ? 'Nhập kho · Dùng vải' : h.type==='IMPORT' ? 'Nhập kho' : h.type==='EXPORT' ? 'Bán hàng' : 'Điều chỉnh';
+      const date = h.timestamp ? new Date(num(h.timestamp)).toLocaleString('vi-VN') : h.date;
+      return `<article class="vt-history-card flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div><b>${E(name)} · ${label} · ${E(h.id)}</b><small class="block text-xs text-slate-500">${E([date,h.partner,h.reason].filter(Boolean).join(' · '))}</small></div>
+        <b class="${delta<0?'text-rose-700':'text-emerald-700'}">${amount}</b></article>`;
+    }).join('') || '<p class="py-4 text-center text-sm text-slate-500">Chưa có lịch sử vải tồn.</p>';
   }
   const rows = () => [...$('vt-panel').querySelectorAll('[data-id]')];
   const q = (row, k) => row.querySelector('[data-' + k + ']');
@@ -11317,7 +11360,17 @@ input,textarea,[contenteditable]{-webkit-touch-callout:default;-webkit-user-sele
   };
   $('vt-t0').onclick = () => tab(0); $('vt-t1').onclick = () => tab(1);
   $('vt-panel').addEventListener('input', e => { const row = e.target.closest('[data-id]'); if (row) preview(row); });
-  $('vt-history-toggle').onclick = () => { const open = !$('vt-history').classList.toggle('hidden'); $('vt-history-toggle').textContent = open ? 'Ẩn lịch sử' : 'Xem lịch sử'; };
+  rows().forEach(row => q(row,'history').onclick = () => window.showProductStockHistory(row.dataset.id));
+  $('fabric-overview').onclick = event => {
+    const kind = event.target.closest('button')?.dataset.kind;
+    window.switchTab('import');
+    tab(1);
+    const row = rows().find(r => r.dataset.id === 'fabric-'+kind);
+    const target = row ? q(row,'history') : $('vt-t1');
+    target.focus();
+    target.scrollIntoView({block:'center'});
+  };
+  $('vt-history-toggle').onclick = () => { const open = !$('vt-history').classList.toggle('hidden'); $('vt-history-toggle').textContent = open ? 'Ẩn lịch sử' : 'Xem lịch sử'; if(open) renderFabricHistory(); };
   $('vt-save').onclick = async () => {
     const changes = [];
     for (const row of rows()) {
@@ -14245,26 +14298,27 @@ render();
 }
 </script>
 <style>
+#fabric-overview button:hover,#fabric-overview button:focus-visible{box-shadow:inset 0 0 0 2px #14b8a6}
 #fabric-overview{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));border:1px solid #cbdedc;border-radius:10px;overflow:hidden;background:#fff;color:#425e6c}
-#fabric-overview h2,#fabric-overview>div{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 14px;font-size:15.4px;line-height:1.35;font-weight:600}
+#fabric-overview h2,#fabric-overview>button{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 14px;font-size:15.4px;line-height:1.35;font-weight:600}
 #fabric-overview h2{background:#075e57;color:white;font-weight:600}
-#fabric-overview>div{flex-direction:column;gap:1px;padding:5px 8px;text-align:center}
-#fabric-overview>div>span{font-size:14px;line-height:1.2;font-weight:700}
-#fabric-overview>div+div{border-left:1px solid #cbdedc}
-#fabric-overview>div:nth-of-type(1){background:#f0e5ff;color:#6b21a8}
-#fabric-overview>div:nth-of-type(2){background:#dcedff;color:#124da5}
-#fabric-overview>div:nth-of-type(3){background:#ffe2ed;color:#ad1457}
+#fabric-overview>button{flex-direction:column;gap:1px;padding:5px 8px;text-align:center}
+#fabric-overview>button>span{font-size:14px;line-height:1.2;font-weight:700}
+#fabric-overview>button+button{border-left:1px solid #cbdedc}
+#fabric-overview>button:nth-of-type(1){background:#f0e5ff;color:#6b21a8}
+#fabric-overview>button:nth-of-type(2){background:#dcedff;color:#124da5}
+#fabric-overview>button:nth-of-type(3){background:#ffe2ed;color:#ad1457}
 #fabric-overview strong{max-width:100%;font-size:22px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:inherit;overflow-wrap:anywhere}
 html.dark #fabric-overview{background:#112a35;color:#edf8fa;border-color:#356059}
-html.dark #fabric-overview>div:nth-of-type(1){background:#382552;color:#e6cbff}
-html.dark #fabric-overview>div:nth-of-type(2){background:#15385b;color:#bedfff}
-html.dark #fabric-overview>div:nth-of-type(3){background:#502039;color:#ffcee1}
-html.dark #fabric-overview>div+div{border-color:#356059}
+html.dark #fabric-overview>button:nth-of-type(1){background:#382552;color:#e6cbff}
+html.dark #fabric-overview>button:nth-of-type(2){background:#15385b;color:#bedfff}
+html.dark #fabric-overview>button:nth-of-type(3){background:#502039;color:#ffcee1}
+html.dark #fabric-overview>button+button{border-color:#356059}
 @media(max-width:760px){
   #fabric-overview{grid-template-columns:repeat(3,minmax(0,1fr))}
   #fabric-overview h2{grid-column:1/-1;padding:4px 8px;font-size:14.3px}
-  #fabric-overview>div{padding:4px 2px}
-  #fabric-overview>div>span{font-size:13px}
+  #fabric-overview>button{padding:4px 2px}
+  #fabric-overview>button>span{font-size:13px}
   #fabric-overview strong{font-size:20px}
 }
 #today-work{background:var(--surface,#fff);border:1px solid var(--line,#d6e2e9);border-radius:14px;color:var(--ink,inherit);font-size:14px}
